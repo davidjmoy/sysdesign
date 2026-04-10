@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat System — System Design</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#cbd5e1;line-height:1.7}
+        a{color:#38bdf8;text-decoration:none}a:hover{text-decoration:underline}
+        .top-bar{background:#1e293b;border-bottom:1px solid #334155;padding:.75rem 2rem;display:flex;align-items:center;gap:1rem;position:sticky;top:0;z-index:10}
+        .top-bar .sep{color:#475569}
+        .container{max-width:860px;margin:0 auto;padding:2rem 1.5rem 4rem}
+        h1{font-size:2rem;color:#f1f5f9;margin-bottom:.25rem}
+        .subtitle{color:#64748b;margin-bottom:2rem;font-size:.95rem}
+        h2{font-size:1.35rem;color:#e2e8f0;margin-top:2.5rem;margin-bottom:.75rem;padding-bottom:.3rem;border-bottom:1px solid #1e3a5f}
+        h3{font-size:1.05rem;color:#93c5fd;margin-top:1.5rem;margin-bottom:.5rem}
+        p{margin-bottom:.75rem}
+        ul,ol{margin-left:1.5rem;margin-bottom:.75rem}li{margin-bottom:.3rem}
+        table{width:100%;border-collapse:collapse;margin-bottom:1rem;font-size:.9rem}
+        th,td{text-align:left;padding:.5rem .75rem;border:1px solid #334155}
+        th{background:#1e293b;color:#93c5fd;font-weight:600}td{background:#0f172a}
+        pre{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:1rem 1.25rem;overflow-x:auto;margin-bottom:1rem;font-size:.85rem;line-height:1.5;color:#e2e8f0}
+        code{font-family:'Cascadia Code','Fira Code',Consolas,monospace}
+        p code,li code{background:#1e293b;padding:.15rem .4rem;border-radius:4px;font-size:.85em;color:#93c5fd}
+        .callout{background:#1e293b;border-left:4px solid #38bdf8;padding:.75rem 1rem;border-radius:0 8px 8px 0;margin-bottom:1rem}
+        .callout.green{border-left-color:#4ade80}.callout.yellow{border-left-color:#facc15}
+        .toc{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:1rem 1.5rem;margin-bottom:2rem}
+        .toc h3{margin-top:0;color:#e2e8f0}.toc ol{margin-bottom:0}
+        .diagram{text-align:center;margin:1.5rem 0}.diagram pre{display:inline-block;text-align:left}
+        .cta{display:inline-block;background:#1e3a5f;color:#38bdf8;padding:.5rem 1.25rem;border-radius:8px;font-weight:500;margin-top:.5rem;margin-right:.5rem;border:1px solid #2563eb33;transition:background .2s}
+        .cta:hover{background:#1e4a7f;text-decoration:none}
+    </style>
+</head>
+<body>
+<div class="top-bar">
+    <a href="/">← Portfolio</a><span class="sep">|</span>
+    <a href="/chat/app">Try It</a><span class="sep">|</span>
+    <a href="/apidocs/#/Chat">Swagger</a>
+</div>
+<div class="container">
+
+<h1>💬 Chat System — System Design</h1>
+<p class="subtitle">Designing a real-time messaging system at scale</p>
+
+<div class="toc">
+    <h3>Contents</h3>
+    <ol>
+        <li><a href="#requirements">Requirements</a></li>
+        <li><a href="#architecture">High-Level Architecture</a></li>
+        <li><a href="#messaging">Message Flow</a></li>
+        <li><a href="#storage">Storage</a></li>
+        <li><a href="#presence">Presence &amp; Status</a></li>
+        <li><a href="#delivery">Delivery Guarantees</a></li>
+        <li><a href="#group">Group Chat</a></li>
+        <li><a href="#scaling">Scaling</a></li>
+        <li><a href="#real-world">Real-World Examples</a></li>
+    </ol>
+</div>
+
+<h2 id="requirements">1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+    <li>1:1 and group messaging</li>
+    <li>Online/offline presence indicators</li>
+    <li>Message history and persistence</li>
+    <li>Real-time delivery (low latency)</li>
+    <li>Read receipts and typing indicators</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+    <li><strong>Low latency</strong> — messages delivered in &lt; 100ms</li>
+    <li><strong>Reliability</strong> — no message loss</li>
+    <li><strong>Ordering</strong> — messages appear in send order</li>
+    <li><strong>Scale</strong> — millions of concurrent connections</li>
+</ul>
+
+<h2 id="architecture">2. High-Level Architecture</h2>
+<div class="diagram">
+<pre><code>┌──────────┐  WebSocket  ┌────────────────┐       ┌─────────────────┐
+│ Client A  │────────────│  Chat Server 1  │──────│                 │
+└──────────┘             └────────────────┘      │  Message Queue   │
+                                                  │  (Kafka/Redis)   │
+┌──────────┐  WebSocket  ┌────────────────┐      │                 │
+│ Client B  │────────────│  Chat Server 2  │──────│                 │
+└──────────┘             └────────────────┘       └────────┬────────┘
+                                                           │
+                              ┌─────────────────────────────┤
+                              ▼                             ▼
+                     ┌──────────────┐            ┌───────────────┐
+                     │ Message Store │            │ Presence Store │
+                     │ (Cassandra)   │            │ (Redis)        │
+                     └──────────────┘            └───────────────┘</code></pre>
+</div>
+
+<h2 id="messaging">3. Message Flow</h2>
+<h3>1:1 Message</h3>
+<ol>
+    <li>Client A sends message via WebSocket to Chat Server 1</li>
+    <li>Server validates, assigns message ID + timestamp</li>
+    <li>Server writes to Message Store (async)</li>
+    <li>Server publishes to Message Queue (channel = recipient's user ID)</li>
+    <li>Chat Server 2 (where Client B is connected) receives from queue</li>
+    <li>Server 2 pushes message to Client B via WebSocket</li>
+    <li>If Client B is offline → message stored, delivered on reconnect</li>
+</ol>
+
+<h3>Why WebSocket?</h3>
+<table>
+    <tr><th>Protocol</th><th>Latency</th><th>Server Push</th><th>Overhead</th></tr>
+    <tr><td>HTTP Polling</td><td>High (0.5–5s)</td><td>No (client pulls)</td><td>High (repeated headers)</td></tr>
+    <tr><td>Long Polling</td><td>Medium</td><td>Simulated</td><td>Medium</td></tr>
+    <tr><td>Server-Sent Events</td><td>Low</td><td>Yes (one-way)</td><td>Low</td></tr>
+    <tr><td><strong>WebSocket</strong></td><td><strong>Very low</strong></td><td><strong>Yes (bidirectional)</strong></td><td><strong>Minimal</strong></td></tr>
+</table>
+
+<h2 id="storage">4. Storage</h2>
+<h3>Message Store</h3>
+<pre><code>Table: messages
+  partition_key: channel_id  (room or 1:1 pair)
+  sort_key:      message_id  (time-ordered UUID)
+  columns:       sender, text, timestamp, type, media_url
+
+→ Cassandra / DynamoDB (write-heavy, time-series pattern)</code></pre>
+
+<h3>Why Not SQL?</h3>
+<ul>
+    <li>Messages are append-only (rarely updated)</li>
+    <li>Access pattern is always by channel + time range</li>
+    <li>Need to scale horizontally for write throughput</li>
+    <li>NoSQL excels at this partition-key + sort-key pattern</li>
+</ul>
+
+<h2 id="presence">5. Presence &amp; Status</h2>
+<pre><code>Online detection:
+  1. Client sends heartbeat every 5–10 seconds
+  2. Redis key: "presence:{user_id}" with TTL = 30s
+  3. If key exists → user is online
+  4. On disconnect → key expires naturally
+
+Status fan-out:
+  - User has 500 friends → notify all 500? Expensive!
+  - Solution: Only push presence to users who are
+    currently viewing a chat with this user</code></pre>
+
+<h2 id="delivery">6. Delivery Guarantees</h2>
+<table>
+    <tr><th>Feature</th><th>Implementation</th></tr>
+    <tr><td>No message loss</td><td>Write to durable store before ACK</td></tr>
+    <tr><td>Ordering</td><td>Server-assigned sequence IDs per channel</td></tr>
+    <tr><td>Exactly-once display</td><td>Client deduplicates by message ID</td></tr>
+    <tr><td>Offline delivery</td><td>Pull unread messages on reconnect</td></tr>
+    <tr><td>Read receipts</td><td>Client sends "read up to message X"</td></tr>
+</table>
+
+<h2 id="group">7. Group Chat</h2>
+<p>Fan-out challenge: a message in a 1000-member group must reach all members.</p>
+<div class="callout yellow">
+    <strong>Small groups (&lt; 100):</strong> Fan-out on write — push to each member's inbox<br>
+    <strong>Large groups (100+):</strong> Fan-out on read — members pull from group's message log
+</div>
+
+<h2 id="scaling">8. Scaling</h2>
+<table>
+    <tr><th>Component</th><th>Strategy</th></tr>
+    <tr><td>Chat servers</td><td>Stateless (connection state in Redis) → horizontal scale</td></tr>
+    <tr><td>Message routing</td><td>Pub/sub (Redis/Kafka) between servers</td></tr>
+    <tr><td>Message storage</td><td>Partition by channel_id across Cassandra nodes</td></tr>
+    <tr><td>Presence</td><td>Redis cluster with TTL-based keys</td></tr>
+    <tr><td>Connections</td><td>~100K WebSocket connections per server</td></tr>
+</table>
+
+<h2 id="real-world">9. Real-World Examples</h2>
+<table>
+    <tr><th>System</th><th>Notable design choice</th></tr>
+    <tr><td>WhatsApp</td><td>Erlang for massive concurrency, end-to-end encryption</td></tr>
+    <tr><td>Discord</td><td>Elixir + consistent hashing for guild routing</td></tr>
+    <tr><td>Slack</td><td>Channel-based model, search-optimized storage</td></tr>
+    <tr><td>Facebook Messenger</td><td>Iris (ordered queue per user), HBase storage</td></tr>
+</table>
+
+<h2>Try It</h2>
+<p>This project includes a working chat with rooms, presence, and polling-based message delivery:</p>
+<a href="/chat/app" class="cta">Try the Chat</a>
+<a href="/" class="cta">← Back to Portfolio</a>
+
+</div>
+</body>
+</html>

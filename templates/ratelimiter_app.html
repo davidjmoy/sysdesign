@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rate Limiter — Try It</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#cbd5e1;min-height:100vh}
+        a{color:#38bdf8;text-decoration:none}a:hover{text-decoration:underline}
+        .top-bar{background:#1e293b;border-bottom:1px solid #334155;padding:.75rem 2rem;display:flex;align-items:center;gap:1rem;position:sticky;top:0;z-index:10}
+        .top-bar .sep{color:#475569}
+        .container{max-width:720px;margin:0 auto;padding:2rem 1.5rem 4rem}
+        h1{font-size:1.8rem;color:#f1f5f9;margin-bottom:.25rem}
+        .subtitle{color:#64748b;margin-bottom:1.5rem;font-size:.95rem}
+        h2{font-size:1.2rem;color:#e2e8f0;margin-top:2rem;margin-bottom:.75rem}
+
+        button{
+            padding:.6rem 1.5rem;border:none;border-radius:8px;font-size:.95rem;
+            font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap
+        }
+        .btn-fire{background:#2563eb;color:#fff;font-size:1.1rem;padding:.75rem 2rem}
+        .btn-fire:hover{background:#1d4ed8;transform:scale(1.02)}
+        .btn-fire:active{transform:scale(.98)}
+        .btn-burst{background:#7c3aed;color:#fff}
+        .btn-burst:hover{background:#6d28d9}
+        .btn-secondary{background:#334155;color:#cbd5e1}
+        .btn-secondary:hover{background:#475569}
+        .btn-sm{padding:.35rem .75rem;font-size:.8rem}
+
+        .fire-section{text-align:center;padding:2rem 0}
+        .fire-section p{color:#64748b;font-size:.85rem;margin-top:.5rem}
+
+        .controls{display:flex;gap:.75rem;justify-content:center;margin-top:1rem;flex-wrap:wrap}
+
+        /* Status card */
+        .status-card{
+            background:#1e293b;border:1px solid #334155;border-radius:12px;
+            padding:1.25rem;margin-top:1.5rem;text-align:center
+        }
+        .token-display{font-size:3rem;font-weight:700;margin:.5rem 0;transition:color .2s}
+        .token-label{color:#64748b;font-size:.85rem}
+        .token-bar{height:8px;background:#0f172a;border-radius:4px;margin-top:.75rem;overflow:hidden}
+        .token-fill{height:100%;border-radius:4px;transition:width .3s,background .3s}
+
+        /* Log */
+        .log{margin-top:1.5rem;max-height:400px;overflow-y:auto}
+        .log-entry{
+            display:flex;align-items:center;gap:.75rem;
+            padding:.6rem .75rem;border-radius:8px;margin-bottom:.3rem;
+            font-size:.85rem;animation:slideIn .2s ease-out
+        }
+        @keyframes slideIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+        .log-entry.ok{background:#0f2a1e;border:1px solid #166534}
+        .log-entry.rejected{background:#2a0f14;border:1px solid #991b1b}
+        .log-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+        .log-entry.ok .log-dot{background:#4ade80}
+        .log-entry.rejected .log-dot{background:#f87171}
+        .log-time{color:#64748b;font-size:.75rem;margin-left:auto;flex-shrink:0}
+        .log-status{font-weight:600}
+        .log-entry.ok .log-status{color:#4ade80}
+        .log-entry.rejected .log-status{color:#f87171}
+        .log-detail{color:#94a3b8;font-size:.8rem}
+
+        /* Stats bar */
+        .stats-bar{
+            display:flex;gap:1.5rem;justify-content:center;margin-top:1rem;
+            padding:.75rem;background:#1e293b;border:1px solid #334155;border-radius:8px;font-size:.85rem
+        }
+        .stat-item .stat-val{color:#e2e8f0;font-weight:700;margin-right:.3rem}
+        .stat-item .stat-label{color:#64748b}
+
+        .hint{
+            background:#1e293b;border:1px solid #334155;border-radius:8px;
+            padding:.75rem 1rem;margin-top:1rem;color:#94a3b8;font-size:.85rem;text-align:center
+        }
+        .hint strong{color:#facc15}
+    </style>
+</head>
+<body>
+
+<div class="top-bar">
+    <a href="/">← Portfolio</a>
+    <span class="sep">|</span>
+    <a href="/ratelimiter/explain">System Design</a>
+    <span class="sep">|</span>
+    <a href="/apidocs/#/Rate%20Limiter">Swagger</a>
+</div>
+
+<div class="container">
+    <h1>🚦 Rate Limiter</h1>
+    <p class="subtitle">Fire requests and watch the token bucket in action — hit the limit to get a 429</p>
+
+    <div class="hint">
+        This demo uses a <strong>Token Bucket</strong> with rate = 1 token/sec, capacity = 1. Click fast to see requests get rejected!
+    </div>
+
+    <!-- Fire button -->
+    <div class="fire-section">
+        <button class="btn-fire" onclick="fireRequest()">🔥 Fire Request</button>
+        <div class="controls">
+            <button class="btn-burst" onclick="fireBurst(5)">Burst 5</button>
+            <button class="btn-burst" onclick="fireBurst(10)">Burst 10</button>
+            <button class="btn-secondary btn-sm" onclick="resetDemo()">Reset</button>
+            <button class="btn-secondary btn-sm" onclick="clearLog()">Clear Log</button>
+        </div>
+        <p>or press <strong>Space</strong> / <strong>Enter</strong> to fire</p>
+    </div>
+
+    <!-- Token display -->
+    <div class="status-card">
+        <div class="token-label">Tokens Available</div>
+        <div class="token-display" id="token-count">1.00</div>
+        <div class="token-bar">
+            <div class="token-fill" id="token-bar" style="width:100%;background:#4ade80"></div>
+        </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-bar">
+        <div class="stat-item"><span class="stat-val" id="stat-total">0</span><span class="stat-label">Total</span></div>
+        <div class="stat-item"><span class="stat-val" style="color:#4ade80" id="stat-ok">0</span><span class="stat-label">Allowed</span></div>
+        <div class="stat-item"><span class="stat-val" style="color:#f87171" id="stat-rejected">0</span><span class="stat-label">Rejected</span></div>
+        <div class="stat-item"><span class="stat-val" id="stat-rate">0%</span><span class="stat-label">Reject Rate</span></div>
+    </div>
+
+    <!-- Log -->
+    <h2>Request Log</h2>
+    <div class="log" id="log">
+        <!-- entries inserted here -->
+    </div>
+</div>
+
+<script>
+const API = '/ratelimiter/api';
+let totalReqs = 0, okReqs = 0, rejectedReqs = 0;
+let requestId = 0;
+
+async function fireRequest() {
+    requestId++;
+    const rid = requestId;
+    const start = performance.now();
+
+    try {
+        const resp = await fetch(`${API}/test`, { method: 'POST' });
+        const data = await resp.json();
+        const elapsed = Math.round(performance.now() - start);
+        const ok = resp.status === 200;
+
+        totalReqs++;
+        if (ok) okReqs++; else rejectedReqs++;
+
+        addLogEntry(rid, ok, elapsed, data);
+        updateStats();
+        updateTokenDisplay(data.tokens_remaining);
+    } catch (e) {
+        totalReqs++;
+        rejectedReqs++;
+        addLogEntry(rid, false, 0, { message: 'Network error' });
+        updateStats();
+    }
+}
+
+async function fireBurst(count) {
+    const promises = [];
+    for (let i = 0; i < count; i++) {
+        promises.push(fireRequest());
+    }
+    await Promise.all(promises);
+}
+
+async function resetDemo() {
+    await fetch(`${API}/reset`, { method: 'POST' });
+    totalReqs = 0; okReqs = 0; rejectedReqs = 0; requestId = 0;
+    updateStats();
+    updateTokenDisplay(1);
+    document.getElementById('log').innerHTML = '';
+}
+
+function clearLog() {
+    document.getElementById('log').innerHTML = '';
+}
+
+function addLogEntry(id, ok, elapsed, data) {
+    const log = document.getElementById('log');
+    const time = new Date().toLocaleTimeString();
+    const statusText = ok ? '200 OK' : '429 TOO MANY';
+    const detail = ok
+        ? `Tokens left: ${data.tokens_remaining}`
+        : `Retry after: ${data.retry_after}s`;
+
+    const entry = document.createElement('div');
+    entry.className = `log-entry ${ok ? 'ok' : 'rejected'}`;
+    entry.innerHTML = `
+        <span class="log-dot"></span>
+        <span class="log-status">#${id} ${statusText}</span>
+        <span class="log-detail">${detail} · ${elapsed}ms</span>
+        <span class="log-time">${time}</span>
+    `;
+
+    log.insertBefore(entry, log.firstChild);
+
+    // Keep max 50 entries
+    while (log.children.length > 50) log.removeChild(log.lastChild);
+}
+
+function updateStats() {
+    document.getElementById('stat-total').textContent = totalReqs;
+    document.getElementById('stat-ok').textContent = okReqs;
+    document.getElementById('stat-rejected').textContent = rejectedReqs;
+    const rate = totalReqs > 0 ? Math.round((rejectedReqs / totalReqs) * 100) : 0;
+    document.getElementById('stat-rate').textContent = rate + '%';
+}
+
+function updateTokenDisplay(tokens) {
+    tokens = Math.max(0, tokens || 0);
+    const el = document.getElementById('token-count');
+    const bar = document.getElementById('token-bar');
+    el.textContent = tokens.toFixed(2);
+    el.style.color = tokens >= 0.5 ? '#4ade80' : tokens > 0 ? '#facc15' : '#f87171';
+    bar.style.width = (tokens * 100) + '%';
+    bar.style.background = tokens >= 0.5 ? '#4ade80' : tokens > 0 ? '#facc15' : '#f87171';
+}
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+    if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        fireRequest();
+    }
+});
+
+// Periodically refresh token count (tokens refill over time)
+setInterval(async () => {
+    try {
+        const resp = await fetch(`${API}/status`);
+        const data = await resp.json();
+        updateTokenDisplay(data.tokens_remaining);
+    } catch (e) {}
+}, 500);
+</script>
+</body>
+</html>

@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Azure Well-Architected Review — Try It</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#cbd5e1;min-height:100vh;display:flex;flex-direction:column}
+        a{color:#38bdf8;text-decoration:none}a:hover{text-decoration:underline}
+        .top-bar{background:#1e293b;border-bottom:1px solid #334155;padding:.5rem 1.5rem;display:flex;align-items:center;gap:1rem;flex-shrink:0}
+        .top-bar .sep{color:#475569}
+        .container{max-width:1100px;margin:0 auto;padding:1.5rem 1.5rem 4rem;width:100%}
+        h1{font-size:1.8rem;color:#f1f5f9;margin-bottom:.25rem}
+        .subtitle{color:#64748b;margin-bottom:1.5rem;font-size:.95rem}
+        h2{font-size:1.15rem;color:#e2e8f0;margin-top:1.5rem;margin-bottom:.5rem}
+        button{padding:.5rem 1.25rem;border:none;border-radius:8px;font-size:.85rem;font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap}
+        .btn-primary{background:#2563eb;color:#fff}.btn-primary:hover{background:#1d4ed8}
+        .btn-secondary{background:#334155;color:#cbd5e1}.btn-secondary:hover{background:#475569}
+        .btn-success{background:#16a34a;color:#fff}.btn-success:hover{background:#15803d}
+        .btn-sm{padding:.35rem .75rem;font-size:.8rem}
+        input[type=text],textarea{background:#1e293b;border:1px solid #334155;color:#e2e8f0;border-radius:8px;padding:.5rem .75rem;font-size:.9rem;width:100%;font-family:inherit}
+        input[type=text]:focus,textarea:focus{outline:none;border-color:#38bdf8}
+        textarea{resize:vertical;min-height:60px}
+
+        /* Step indicator */
+        .steps{display:flex;gap:.25rem;margin-bottom:1.5rem;flex-wrap:wrap}
+        .step{padding:.4rem .9rem;border-radius:999px;font-size:.8rem;font-weight:600;cursor:pointer;transition:all .15s;border:1px solid #334155;background:#1e293b;color:#94a3b8}
+        .step:hover{border-color:#475569;color:#e2e8f0}
+        .step.active{color:#fff}
+        .step .check{margin-left:.3rem;font-size:.7rem}
+
+        /* Panels */
+        .panel{display:none}
+        .panel.active{display:block}
+
+        /* Create review panel */
+        .create-form{max-width:500px}
+        .create-form label{display:block;font-size:.85rem;color:#94a3b8;margin-bottom:.3rem;margin-top:.8rem}
+
+        /* Question card */
+        .q-card{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:1rem 1.2rem;margin-bottom:.75rem;transition:border-color .2s}
+        .q-card:hover{border-color:#475569}
+        .q-card .q-text{font-size:.95rem;color:#f1f5f9;margin-bottom:.5rem;line-height:1.4}
+        .q-card .q-guidance{font-size:.8rem;color:#64748b;margin-bottom:.6rem;padding:.4rem .6rem;background:#0f172a;border-radius:6px;border-left:3px solid #475569}
+        .q-card .q-number{font-size:.75rem;color:#475569;font-weight:700;margin-bottom:.3rem}
+        .q-card .q-weight{font-size:.65rem;color:#475569;float:right;margin-top:.1rem}
+        .answer-btns{display:flex;gap:.4rem;flex-wrap:wrap}
+        .answer-btn{padding:.35rem .8rem;border-radius:6px;font-size:.8rem;font-weight:600;cursor:pointer;border:1px solid #334155;background:#0f172a;color:#94a3b8;transition:all .15s}
+        .answer-btn:hover{border-color:#475569;color:#e2e8f0}
+        .answer-btn.selected{color:#fff}
+        .answer-btn.selected[data-val="yes"]{background:#16a34a;border-color:#16a34a}
+        .answer-btn.selected[data-val="partial"]{background:#d97706;border-color:#d97706}
+        .answer-btn.selected[data-val="no"]{background:#dc2626;border-color:#dc2626}
+        .answer-btn.selected[data-val="na"]{background:#475569;border-color:#475569}
+        .q-note{margin-top:.5rem}
+        .q-note textarea{font-size:.8rem;min-height:40px;padding:.4rem .6rem}
+        .q-note-toggle{font-size:.75rem;color:#475569;cursor:pointer;margin-top:.3rem}
+        .q-note-toggle:hover{color:#94a3b8}
+
+        /* Pillar progress */
+        .pillar-progress{display:flex;align-items:center;gap:.5rem;margin-bottom:.5rem}
+        .pillar-progress .bar-bg{flex:1;height:6px;background:#0f172a;border-radius:3px;overflow:hidden}
+        .pillar-progress .bar-fill{height:100%;border-radius:3px;transition:width .3s}
+        .pillar-progress .pct{font-size:.75rem;color:#94a3b8;min-width:35px;text-align:right}
+
+        /* Results */
+        .score-ring-container{display:flex;justify-content:center;margin:1.5rem 0}
+        .score-ring{position:relative;width:180px;height:180px}
+        .score-ring svg{transform:rotate(-90deg)}
+        .score-ring .score-label{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center}
+        .score-ring .score-value{font-size:2.5rem;font-weight:800;color:#f1f5f9;display:block}
+        .score-ring .score-sub{font-size:.8rem;color:#64748b}
+
+        /* Radar chart */
+        .radar-container{display:flex;justify-content:center;margin:1.5rem 0}
+
+        /* Pillar score cards */
+        .pillar-scores{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1rem;margin-top:1rem}
+        .pillar-score-card{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:1rem 1.2rem}
+        .pillar-score-card .psc-header{display:flex;align-items:center;gap:.5rem;margin-bottom:.5rem}
+        .pillar-score-card .psc-icon{font-size:1.3rem}
+        .pillar-score-card .psc-name{font-weight:700;color:#f1f5f9;font-size:.95rem;flex:1}
+        .pillar-score-card .psc-score{font-weight:800;font-size:1.1rem}
+        .pillar-score-card .psc-bar{height:6px;background:#0f172a;border-radius:3px;overflow:hidden;margin-bottom:.5rem}
+        .pillar-score-card .psc-bar-fill{height:100%;border-radius:3px;transition:width .5s}
+        .pillar-score-card .psc-detail{font-size:.8rem;color:#64748b}
+
+        /* Recommendations */
+        .rec-list{display:flex;flex-direction:column;gap:.5rem;margin-top:.5rem}
+        .rec-item{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:.7rem 1rem;display:flex;gap:.6rem;align-items:flex-start}
+        .rec-priority{font-size:.65rem;font-weight:700;padding:.15rem .4rem;border-radius:4px;white-space:nowrap;margin-top:.15rem}
+        .rec-priority.high{background:#7f1d1d;color:#fca5a5}
+        .rec-priority.medium{background:#854d0e;color:#fde68a}
+        .rec-priority.low{background:#1e3a5f;color:#93c5fd}
+        .rec-content{flex:1}
+        .rec-question{font-size:.8rem;color:#94a3b8;margin-bottom:.2rem}
+        .rec-text{font-size:.85rem;color:#e2e8f0;font-weight:500}
+
+        /* Saved reviews list */
+        .review-list{display:flex;flex-direction:column;gap:.4rem;margin-top:.5rem}
+        .review-item{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:.6rem 1rem;display:flex;align-items:center;gap:.75rem;cursor:pointer;transition:border-color .15s}
+        .review-item:hover{border-color:#38bdf8}
+        .review-item .ri-name{font-weight:600;color:#f1f5f9;flex:1}
+        .review-item .ri-date{font-size:.75rem;color:#475569}
+
+        .empty{color:#475569;text-align:center;padding:2rem;font-size:.9rem}
+
+        /* Export button area */
+        .export-bar{display:flex;gap:.5rem;margin-top:1rem;flex-wrap:wrap}
+    </style>
+</head>
+<body>
+<div class="top-bar">
+    <a href="/">← Portfolio</a><span class="sep">|</span>
+    <a href="/wellarchitected/explain">Framework Guide</a><span class="sep">|</span>
+    <a href="/apidocs/#/Well-Architected">Swagger</a>
+</div>
+
+<div class="container">
+    <h1>🏗️ Azure Well-Architected Review</h1>
+    <p class="subtitle">Assess your workload against the five pillars of the Azure Well-Architected Framework</p>
+
+    <!-- Step indicator -->
+    <div class="steps" id="steps">
+        <div class="step active" data-step="start" onclick="goStep('start')">📋 Start</div>
+        <div class="step" data-step="reliability" onclick="goStep('reliability')" style="border-left-color:#3b82f6">🛡️ Reliability</div>
+        <div class="step" data-step="security" onclick="goStep('security')">🔒 Security</div>
+        <div class="step" data-step="cost" onclick="goStep('cost')">💰 Cost</div>
+        <div class="step" data-step="operations" onclick="goStep('operations')">⚙️ Ops Excellence</div>
+        <div class="step" data-step="performance" onclick="goStep('performance')">🚀 Performance</div>
+        <div class="step" data-step="results" onclick="goStep('results')">📊 Results</div>
+    </div>
+
+    <!-- Panel: Start -->
+    <div class="panel active" id="panel-start">
+        <h2>Start a New Review</h2>
+        <div class="create-form">
+            <label for="inp-name">Workload Name *</label>
+            <input type="text" id="inp-name" placeholder="e.g. Contoso E-Commerce Platform" maxlength="100">
+            <label for="inp-desc">Description</label>
+            <textarea id="inp-desc" placeholder="Briefly describe the workload, its purpose, and key components..." maxlength="500"></textarea>
+            <div style="margin-top:1rem;display:flex;gap:.5rem">
+                <button class="btn-primary" onclick="startReview()">Start Review</button>
+            </div>
+        </div>
+
+        <h2 style="margin-top:2rem">Previous Reviews</h2>
+        <div class="review-list" id="review-list">
+            <div class="empty">No reviews yet — start one above</div>
+        </div>
+    </div>
+
+    <!-- Pillar Panels -->
+    <div class="panel" id="panel-reliability"></div>
+    <div class="panel" id="panel-security"></div>
+    <div class="panel" id="panel-cost"></div>
+    <div class="panel" id="panel-operations"></div>
+    <div class="panel" id="panel-performance"></div>
+
+    <!-- Panel: Results -->
+    <div class="panel" id="panel-results">
+        <div id="results-content">
+            <div class="empty">Complete at least one pillar to see results</div>
+        </div>
+    </div>
+</div>
+
+<script>
+const API = '/wellarchitected/api';
+let currentReviewId = null;
+let allPillars = null;
+let answers = {};   // {qid: "yes"|"no"|"partial"|"na"}
+let notes = {};     // {qid: "text"}
+const PILLAR_ORDER = ['reliability','security','cost','operations','performance'];
+
+// ---- Navigation ----
+function goStep(step) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+    const panel = document.getElementById('panel-' + step);
+    const stepEl = document.querySelector(`.step[data-step="${step}"]`);
+    if (panel) panel.classList.add('active');
+    if (stepEl) stepEl.classList.add('active');
+
+    if (step === 'results') loadResults();
+}
+
+// ---- Init ----
+async function init() {
+    const res = await fetch(API + '/allquestions');
+    allPillars = await res.json();
+
+    for (const pid of PILLAR_ORDER) {
+        buildPillarPanel(pid, allPillars[pid]);
+    }
+    loadReviewList();
+}
+
+// ---- Build pillar panel ----
+function buildPillarPanel(pid, pillar) {
+    const panel = document.getElementById('panel-' + pid);
+    const prevIdx = PILLAR_ORDER.indexOf(pid) - 1;
+    const nextIdx = PILLAR_ORDER.indexOf(pid) + 1;
+    const prevStep = prevIdx >= 0 ? PILLAR_ORDER[prevIdx] : 'start';
+    const nextStep = nextIdx < PILLAR_ORDER.length ? PILLAR_ORDER[nextIdx] : 'results';
+
+    let html = `
+        <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.3rem">
+            <span style="font-size:1.5rem">${pillar.icon}</span>
+            <h2 style="margin:0;font-size:1.3rem">${pillar.name}</h2>
+            <span style="font-size:.8rem;color:#64748b;margin-left:auto" id="progress-text-${pid}">0 / ${pillar.questions.length} answered</span>
+        </div>
+        <p style="color:#64748b;font-size:.85rem;margin-bottom:.75rem">${pillar.description}</p>
+        <div class="pillar-progress">
+            <div class="bar-bg"><div class="bar-fill" id="progress-bar-${pid}" style="width:0;background:${pillar.color}"></div></div>
+            <span class="pct" id="progress-pct-${pid}">0%</span>
+        </div>
+    `;
+
+    pillar.questions.forEach((q, i) => {
+        html += `
+        <div class="q-card" id="qcard-${q.id}">
+            <div class="q-number">Q${i+1} <span class="q-weight">Weight: ${'●'.repeat(q.weight)}${'○'.repeat(3-q.weight)}</span></div>
+            <div class="q-text">${q.text}</div>
+            <div class="q-guidance">${q.guidance}</div>
+            <div class="answer-btns">
+                <div class="answer-btn" data-qid="${q.id}" data-val="yes" onclick="setAnswer('${q.id}','yes',this)">✅ Yes</div>
+                <div class="answer-btn" data-qid="${q.id}" data-val="partial" onclick="setAnswer('${q.id}','partial',this)">⚠️ Partial</div>
+                <div class="answer-btn" data-qid="${q.id}" data-val="no" onclick="setAnswer('${q.id}','no',this)">❌ No</div>
+                <div class="answer-btn" data-qid="${q.id}" data-val="na" onclick="setAnswer('${q.id}','na',this)">➖ N/A</div>
+            </div>
+            <div class="q-note-toggle" onclick="toggleNote('${q.id}')">+ Add note</div>
+            <div class="q-note" id="note-${q.id}" style="display:none">
+                <textarea placeholder="Optional notes..." onchange="setNote('${q.id}',this.value)"></textarea>
+            </div>
+        </div>`;
+    });
+
+    html += `
+        <div style="display:flex;gap:.5rem;margin-top:1rem;justify-content:space-between">
+            <button class="btn-secondary" onclick="goStep('${prevStep}')">← Back</button>
+            <button class="btn-primary" onclick="savePillarAndNext('${pid}','${nextStep}')">Save & Continue →</button>
+        </div>`;
+
+    panel.innerHTML = html;
+}
+
+// ---- Answer handling ----
+function setAnswer(qid, val, el) {
+    answers[qid] = val;
+    // Update button states
+    el.parentElement.querySelectorAll('.answer-btn').forEach(b => b.classList.remove('selected'));
+    el.classList.add('selected');
+
+    // Update pillar progress
+    for (const pid of PILLAR_ORDER) {
+        if (!allPillars[pid]) continue;
+        const qs = allPillars[pid].questions;
+        if (qs.some(q => q.id === qid)) {
+            updatePillarProgress(pid);
+            break;
+        }
+    }
+}
+
+function setNote(qid, text) {
+    notes[qid] = text;
+}
+
+function toggleNote(qid) {
+    const el = document.getElementById('note-' + qid);
+    el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+
+function updatePillarProgress(pid) {
+    const qs = allPillars[pid].questions;
+    const answered = qs.filter(q => answers[q.id]).length;
+    const total = qs.length;
+    const pct = Math.round((answered / total) * 100);
+
+    const bar = document.getElementById('progress-bar-' + pid);
+    const pctEl = document.getElementById('progress-pct-' + pid);
+    const textEl = document.getElementById('progress-text-' + pid);
+    if (bar) bar.style.width = pct + '%';
+    if (pctEl) pctEl.textContent = pct + '%';
+    if (textEl) textEl.textContent = `${answered} / ${total} answered`;
+
+    // Update step indicator
+    const step = document.querySelector(`.step[data-step="${pid}"]`);
+    if (step) {
+        const existing = step.querySelector('.check');
+        if (answered === total && !existing) {
+            step.innerHTML += '<span class="check">✓</span>';
+        } else if (answered < total && existing) {
+            existing.remove();
+        }
+    }
+}
+
+// ---- Save & navigate ----
+async function savePillarAndNext(pid, nextStep) {
+    if (!currentReviewId) return;
+
+    // Bulk save answers for this pillar
+    const pillarQids = allPillars[pid].questions.map(q => q.id);
+    const pillarAnswers = {};
+    const pillarNotes = {};
+    for (const qid of pillarQids) {
+        if (answers[qid]) pillarAnswers[qid] = answers[qid];
+        if (notes[qid]) pillarNotes[qid] = notes[qid];
+    }
+
+    await fetch(`${API}/reviews/${currentReviewId}/answers`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({answers: pillarAnswers, notes: pillarNotes}),
+    });
+
+    goStep(nextStep);
+}
+
+// ---- Create / Load review ----
+async function startReview() {
+    const name = document.getElementById('inp-name').value.trim();
+    if (!name) { document.getElementById('inp-name').focus(); return; }
+    const desc = document.getElementById('inp-desc').value.trim();
+
+    const res = await fetch(API + '/reviews', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({workload_name: name, description: desc}),
+    });
+    const review = await res.json();
+    currentReviewId = review.id;
+    answers = {};
+    notes = {};
+
+    // Reset UI
+    document.querySelectorAll('.answer-btn').forEach(b => b.classList.remove('selected'));
+    PILLAR_ORDER.forEach(pid => updatePillarProgress(pid));
+
+    goStep('reliability');
+}
+
+async function loadReview(reviewId) {
+    const res = await fetch(`${API}/reviews/${reviewId}`);
+    if (!res.ok) return;
+    const review = await res.json();
+    currentReviewId = review.id;
+    answers = review.answers || {};
+    notes = review.notes || {};
+
+    // Restore answer buttons
+    for (const [qid, val] of Object.entries(answers)) {
+        const btn = document.querySelector(`.answer-btn[data-qid="${qid}"][data-val="${val}"]`);
+        if (btn) {
+            btn.parentElement.querySelectorAll('.answer-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+        }
+    }
+    // Restore notes
+    for (const [qid, text] of Object.entries(notes)) {
+        const noteEl = document.getElementById('note-' + qid);
+        if (noteEl) {
+            noteEl.style.display = 'block';
+            const ta = noteEl.querySelector('textarea');
+            if (ta) ta.value = text;
+        }
+    }
+
+    PILLAR_ORDER.forEach(pid => updatePillarProgress(pid));
+    goStep('reliability');
+}
+
+async function loadReviewList() {
+    const res = await fetch(API + '/reviews');
+    const reviews = await res.json();
+    const container = document.getElementById('review-list');
+    if (!reviews.length) {
+        container.innerHTML = '<div class="empty">No reviews yet — start one above</div>';
+        return;
+    }
+    container.innerHTML = reviews.map(r => `
+        <div class="review-item" onclick="loadReview('${r.id}')">
+            <span class="ri-name">${escHtml(r.workload_name)}</span>
+            <span class="ri-date">${new Date(r.created_at).toLocaleDateString()}</span>
+        </div>
+    `).join('');
+}
+
+// ---- Results ----
+async function loadResults() {
+    if (!currentReviewId) {
+        document.getElementById('results-content').innerHTML = '<div class="empty">Start a review first</div>';
+        return;
+    }
+
+    // Save any unsaved answers
+    await fetch(`${API}/reviews/${currentReviewId}/answers`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({answers, notes}),
+    });
+
+    const res = await fetch(`${API}/reviews/${currentReviewId}/score`);
+    const data = await res.json();
+
+    let html = `<h2 style="margin-top:0">Results: ${escHtml(data.workload_name)}</h2>`;
+
+    // Overall score ring
+    const overallColor = data.overall_score >= 75 ? '#22c55e' : data.overall_score >= 50 ? '#f59e0b' : '#ef4444';
+    const circumference = 2 * Math.PI * 72;
+    const offset = circumference - (data.overall_score / 100) * circumference;
+
+    html += `
+    <div class="score-ring-container">
+        <div class="score-ring">
+            <svg width="180" height="180">
+                <circle cx="90" cy="90" r="72" fill="none" stroke="#1e293b" stroke-width="12"/>
+                <circle cx="90" cy="90" r="72" fill="none" stroke="${overallColor}" stroke-width="12"
+                    stroke-dasharray="${circumference}" stroke-dashoffset="${offset}"
+                    stroke-linecap="round" style="transition:stroke-dashoffset 1s"/>
+            </svg>
+            <div class="score-label">
+                <span class="score-value" style="color:${overallColor}">${data.overall_score}</span>
+                <span class="score-sub">Overall Score</span>
+            </div>
+        </div>
+    </div>`;
+
+    // Radar chart (canvas)
+    html += '<div class="radar-container"><canvas id="radar-canvas" width="400" height="350"></canvas></div>';
+
+    // Pillar score cards
+    html += '<h2>Pillar Scores</h2><div class="pillar-scores">';
+    for (const pid of PILLAR_ORDER) {
+        const ps = data.pillar_scores[pid];
+        if (!ps) continue;
+        const sColor = ps.score >= 75 ? '#22c55e' : ps.score >= 50 ? '#f59e0b' : '#ef4444';
+        html += `
+        <div class="pillar-score-card">
+            <div class="psc-header">
+                <span class="psc-icon">${ps.icon}</span>
+                <span class="psc-name">${ps.name}</span>
+                <span class="psc-score" style="color:${sColor}">${ps.score}%</span>
+            </div>
+            <div class="psc-bar"><div class="psc-bar-fill" style="width:${ps.score}%;background:${ps.color}"></div></div>
+            <div class="psc-detail">${ps.answered} of ${ps.total} questions answered</div>
+            ${ps.recommendations.length ? `<div style="font-size:.75rem;color:#f87171;margin-top:.3rem">${ps.recommendations.length} improvement${ps.recommendations.length > 1 ? 's' : ''} identified</div>` : '<div style="font-size:.75rem;color:#4ade80;margin-top:.3rem">✓ All practices followed</div>'}
+        </div>`;
+    }
+    html += '</div>';
+
+    // Top recommendations
+    if (data.top_recommendations && data.top_recommendations.length) {
+        html += '<h2 style="margin-top:1.5rem">Top Recommendations</h2><div class="rec-list">';
+        data.top_recommendations.forEach((rec, i) => {
+            html += `
+            <div class="rec-item">
+                <span class="rec-priority ${rec.priority}">${rec.priority.toUpperCase()}</span>
+                <div class="rec-content">
+                    <div class="rec-question">${escHtml(rec.question)} — answered: ${rec.answer}</div>
+                    <div class="rec-text">${escHtml(rec.recommendation)}</div>
+                </div>
+            </div>`;
+        });
+        html += '</div>';
+    }
+
+    // Export
+    html += `
+    <div class="export-bar">
+        <button class="btn-secondary btn-sm" onclick="exportJSON()">📥 Export JSON</button>
+        <button class="btn-secondary btn-sm" onclick="printReport()">🖨️ Print Report</button>
+    </div>`;
+
+    document.getElementById('results-content').innerHTML = html;
+
+    // Draw radar chart
+    requestAnimationFrame(() => drawRadar(data.pillar_scores));
+}
+
+function drawRadar(pillarScores) {
+    const canvas = document.getElementById('radar-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const cx = 200, cy = 175, maxR = 130;
+    const labels = PILLAR_ORDER.map(pid => pillarScores[pid]?.name || pid);
+    const values = PILLAR_ORDER.map(pid => (pillarScores[pid]?.score || 0) / 100);
+    const colors = PILLAR_ORDER.map(pid => pillarScores[pid]?.color || '#38bdf8');
+    const n = labels.length;
+    const angleStep = (2 * Math.PI) / n;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Grid rings
+    for (let ring = 1; ring <= 4; ring++) {
+        const r = (ring / 4) * maxR;
+        ctx.beginPath();
+        for (let i = 0; i <= n; i++) {
+            const angle = i * angleStep - Math.PI / 2;
+            const x = cx + r * Math.cos(angle);
+            const y = cy + r * Math.sin(angle);
+            i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Ring label
+        ctx.fillStyle = '#475569';
+        ctx.font = '10px sans-serif';
+        ctx.fillText((ring * 25) + '%', cx + 3, cy - r + 12);
+    }
+
+    // Axis lines
+    for (let i = 0; i < n; i++) {
+        const angle = i * angleStep - Math.PI / 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + maxR * Math.cos(angle), cy + maxR * Math.sin(angle));
+        ctx.strokeStyle = '#334155';
+        ctx.stroke();
+    }
+
+    // Data polygon
+    ctx.beginPath();
+    for (let i = 0; i <= n; i++) {
+        const idx = i % n;
+        const angle = idx * angleStep - Math.PI / 2;
+        const r = values[idx] * maxR;
+        const x = cx + r * Math.cos(angle);
+        const y = cy + r * Math.sin(angle);
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.fillStyle = 'rgba(56,189,248,0.15)';
+    ctx.fill();
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Data points + labels
+    for (let i = 0; i < n; i++) {
+        const angle = i * angleStep - Math.PI / 2;
+        const r = values[i] * maxR;
+        const x = cx + r * Math.cos(angle);
+        const y = cy + r * Math.sin(angle);
+
+        // Point
+        ctx.beginPath();
+        ctx.arc(x, y, 4, 0, 2 * Math.PI);
+        ctx.fillStyle = colors[i];
+        ctx.fill();
+
+        // Label
+        const lx = cx + (maxR + 22) * Math.cos(angle);
+        const ly = cy + (maxR + 22) * Math.sin(angle);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '12px -apple-system, sans-serif';
+        ctx.textAlign = angle > Math.PI / 2 && angle < 1.5 * Math.PI ? 'right' : (Math.abs(angle + Math.PI/2) < 0.1 ? 'center' : 'left');
+        ctx.textBaseline = 'middle';
+        ctx.fillText(labels[i], lx, ly);
+    }
+}
+
+// ---- Export ----
+function exportJSON() {
+    const data = {review_id: currentReviewId, answers, notes, exported_at: new Date().toISOString()};
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `wa-review-${currentReviewId}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+function printReport() {
+    window.print();
+}
+
+// ---- Util ----
+function escHtml(str) {
+    const d = document.createElement('div');
+    d.textContent = str;
+    return d.innerHTML;
+}
+
+init();
+</script>
+</body>
+</html>

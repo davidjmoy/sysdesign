@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Caching — Try It</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#cbd5e1;min-height:100vh}
+        a{color:#38bdf8;text-decoration:none}a:hover{text-decoration:underline}
+        .top-bar{background:#1e293b;border-bottom:1px solid #334155;padding:.5rem 1.5rem;display:flex;align-items:center;gap:1rem;flex-shrink:0}
+        .top-bar .sep{color:#475569}
+        .container{max-width:960px;margin:0 auto;padding:1.5rem 1.5rem 4rem}
+        h1{font-size:1.8rem;color:#f1f5f9;margin-bottom:.25rem}
+        .subtitle{color:#64748b;margin-bottom:1.5rem;font-size:.95rem}
+        h2{font-size:1.1rem;color:#e2e8f0;margin-top:1.5rem;margin-bottom:.5rem}
+
+        button{padding:.5rem 1.25rem;border:none;border-radius:8px;font-size:.85rem;font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap;position:relative}
+        .btn-primary{background:#2563eb;color:#fff}.btn-primary:hover{background:#1d4ed8}
+        .btn-secondary{background:#334155;color:#cbd5e1}.btn-secondary:hover{background:#475569}
+        .btn-danger{background:#991b1b;color:#fca5a5}.btn-danger:hover{background:#7f1d1d}
+        .btn-sm{padding:.35rem .75rem;font-size:.8rem}
+        button:disabled{opacity:.6;cursor:not-allowed}
+        .spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:.3rem}
+        @keyframes spin{to{transform:rotate(360deg)}}
+
+        .controls{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem}
+        .controls .label{color:#64748b;font-size:.8rem;margin-right:.25rem}
+
+        /* Stats grid */
+        .cache-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.5rem;margin-bottom:1.5rem}
+        .cache-card{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:.75rem;text-align:center;transition:border-color .2s}
+        .cache-card .name{font-size:.75rem;color:#64748b;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.3rem}
+        .cache-card .hit-rate{font-size:1.8rem;font-weight:700;margin:.25rem 0}
+        .cache-card .detail{font-size:.7rem;color:#94a3b8}
+        .cache-card .bar{height:6px;background:#0f172a;border-radius:3px;margin-top:.4rem;overflow:hidden}
+        .cache-card .bar-fill{height:100%;border-radius:3px;transition:width .3s}
+
+        .winner{border-color:#4ade80!important}
+
+        /* DB counter */
+        .db-stat{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:.5rem 1rem;display:inline-flex;align-items:center;gap:.5rem;font-size:.85rem;margin-bottom:1rem}
+        .db-stat .val{color:#facc15;font-weight:700}
+
+        /* Log */
+        .log-table{width:100%;border-collapse:collapse;font-size:.75rem}
+        .log-table th,.log-table td{padding:.3rem .5rem;text-align:center;border-bottom:1px solid #1e293b}
+        .log-table th{color:#64748b;font-weight:600;background:#0f172a;position:sticky;top:0}
+        .log-table td{background:#1e293b}
+        .log-scroll{max-height:250px;overflow-y:auto;border:1px solid #334155;border-radius:8px}
+        .hit{color:#4ade80;font-weight:600}.miss{color:#f87171;font-weight:600}
+
+        .hint{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:.6rem 1rem;color:#94a3b8;font-size:.8rem;margin-bottom:1rem}
+        .hint strong{color:#facc15}
+    </style>
+</head>
+<body>
+<div class="top-bar">
+    <a href="/">← Portfolio</a><span class="sep">|</span>
+    <a href="/caching/explain">System Design</a><span class="sep">|</span>
+    <a href="/apidocs/#/Caching">Swagger</a>
+</div>
+<div class="container">
+    <h1>⚡ Caching Demo</h1>
+    <p class="subtitle">Compare eviction policies side by side — LRU vs LFU vs FIFO vs Random vs TTL</p>
+
+    <div class="hint">
+        A <strong>simulated database</strong> with 1,000 keys adds ~200ms latency per miss. Cache capacity is 50 keys. Try different access patterns to see which policy wins!
+    </div>
+
+    <!-- Controls -->
+    <h2>Run Lookups</h2>
+    <div class="controls">
+        <span class="label">Pattern:</span>
+        <button class="btn-primary" onclick="batch(50,'zipf')">50 Zipf</button>
+        <button class="btn-primary" onclick="batch(50,'hotspot')">50 Hotspot</button>
+        <button class="btn-primary" onclick="batch(50,'uniform')">50 Uniform</button>
+        <span class="label" style="margin-left:.5rem">More:</span>
+        <button class="btn-secondary" onclick="batch(200,'zipf')">200 Zipf</button>
+        <button class="btn-secondary" onclick="batch(200,'hotspot')">200 Hotspot</button>
+        <button class="btn-secondary" onclick="batch(200,'uniform')">200 Uniform</button>
+        <button class="btn-danger btn-sm" style="margin-left:auto" onclick="resetCaches()">Reset</button>
+    </div>
+
+    <div class="db-stat">
+        Database queries avoided: <span class="val" id="db-saved">0</span>
+        &nbsp;|&nbsp; Total DB queries: <span class="val" id="db-total" style="color:#f87171">0</span>
+    </div>
+
+    <!-- Cache comparison cards -->
+    <div class="cache-grid" id="cache-grid">
+        <div class="cache-card" id="card-lru"><div class="name">LRU</div><div class="hit-rate" style="color:#64748b">—</div><div class="detail">Least Recently Used</div><div class="bar"><div class="bar-fill" style="width:0;background:#38bdf8"></div></div></div>
+        <div class="cache-card" id="card-lfu"><div class="name">LFU</div><div class="hit-rate" style="color:#64748b">—</div><div class="detail">Least Frequently Used</div><div class="bar"><div class="bar-fill" style="width:0;background:#818cf8"></div></div></div>
+        <div class="cache-card" id="card-fifo"><div class="name">FIFO</div><div class="hit-rate" style="color:#64748b">—</div><div class="detail">First In First Out</div><div class="bar"><div class="bar-fill" style="width:0;background:#4ade80"></div></div></div>
+        <div class="cache-card" id="card-random"><div class="name">Random</div><div class="hit-rate" style="color:#64748b">—</div><div class="detail">Random Replacement</div><div class="bar"><div class="bar-fill" style="width:0;background:#facc15"></div></div></div>
+        <div class="cache-card" id="card-ttl"><div class="name">TTL</div><div class="hit-rate" style="color:#64748b">—</div><div class="detail">Time-To-Live (10s)</div><div class="bar"><div class="bar-fill" style="width:0;background:#f87171"></div></div></div>
+    </div>
+
+    <!-- Log -->
+    <h2>Recent Lookups</h2>
+    <div class="log-scroll">
+        <table class="log-table">
+            <thead><tr><th>Key</th><th>LRU</th><th>LFU</th><th>FIFO</th><th>Random</th><th>TTL</th></tr></thead>
+            <tbody id="log-body"><tr><td colspan="6" style="color:#475569;padding:1rem">Run some lookups to see results</td></tr></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+const API = '/caching/api';
+const COLORS = {lru:'#38bdf8',lfu:'#818cf8',fifo:'#4ade80',random:'#facc15',ttl:'#f87171'};
+const NAMES = ['lru','lfu','fifo','random','ttl'];
+
+async function batch(count, dist) {
+    if (window._loading) return;
+    setLoading(true);
+    try {
+        const resp = await fetch(`${API}/batch`, {
+            method:'POST', headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({count, distribution: dist})
+        });
+        const data = await resp.json();
+        updateCards(data.stats);
+        loadLog();
+    } finally {
+        setLoading(false);
+    }
+}
+
+async function resetCaches() {
+    if (window._loading) return;
+    setLoading(true);
+    try {
+        await fetch(`${API}/reset`, {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+        updateCards(null);
+        document.getElementById('log-body').innerHTML = '<tr><td colspan="6" style="color:#475569;padding:1rem">Run some lookups to see results</td></tr>';
+    } finally {
+        setLoading(false);
+    }
+}
+
+function setLoading(on) {
+    window._loading = on;
+    document.querySelectorAll('.controls button').forEach(btn => {
+        btn.disabled = on;
+        if (on && !btn.classList.contains('btn-danger')) {
+            btn.dataset.origText = btn.textContent;
+            btn.innerHTML = '<span class="spinner"></span>' + btn.textContent;
+        } else if (!on && btn.dataset.origText) {
+            btn.textContent = btn.dataset.origText;
+            delete btn.dataset.origText;
+        }
+    });
+}
+
+function updateCards(stats) {
+    if (!stats) {
+        NAMES.forEach(n => {
+            const card = document.getElementById(`card-${n}`);
+            card.querySelector('.hit-rate').textContent = '—';
+            card.querySelector('.hit-rate').style.color = '#64748b';
+            card.querySelector('.detail').textContent = {lru:'Least Recently Used',lfu:'Least Frequently Used',fifo:'First In First Out',random:'Random Replacement',ttl:'Time-To-Live (10s)'}[n];
+            card.querySelector('.bar-fill').style.width = '0';
+            card.classList.remove('winner');
+        });
+        document.getElementById('db-saved').textContent = '0';
+        document.getElementById('db-total').textContent = '0';
+        return;
+    }
+
+    let bestRate = -1, bestName = '';
+    let totalHits = 0, totalMisses = 0;
+
+    NAMES.forEach(n => {
+        const s = stats[n];
+        const card = document.getElementById(`card-${n}`);
+        const total = s.hits + s.misses;
+        const rate = s.hit_rate;
+
+        card.querySelector('.hit-rate').textContent = rate + '%';
+        card.querySelector('.hit-rate').style.color = rate > 70 ? '#4ade80' : rate > 40 ? '#facc15' : '#f87171';
+        card.querySelector('.detail').textContent = `${s.hits} hits / ${s.misses} misses · ${s.size}/${s.capacity}`;
+        card.querySelector('.bar-fill').style.width = rate + '%';
+        card.classList.remove('winner');
+
+        if (rate > bestRate) { bestRate = rate; bestName = n; }
+        totalHits += s.hits;
+        totalMisses += s.misses;
+    });
+
+    if (bestRate > 0) document.getElementById(`card-${bestName}`).classList.add('winner');
+
+    document.getElementById('db-total').textContent = stats.db_queries.toLocaleString();
+    // Average hits across caches
+    const avgHits = Math.round(totalHits / NAMES.length);
+    document.getElementById('db-saved').textContent = avgHits.toLocaleString();
+}
+
+async function loadLog() {
+    const log = await (await fetch(`${API}/log`)).json();
+    const tbody = document.getElementById('log-body');
+    tbody.innerHTML = log.slice(-20).reverse().map(entry => {
+        const cells = NAMES.map(n => {
+            const r = entry.results[n];
+            return r ? `<td class="${r.hit?'hit':'miss'}">${r.hit?'HIT':'MISS'}</td>` : '<td>—</td>';
+        }).join('');
+        return `<tr><td style="color:#94a3b8">${esc(entry.key)}</td>${cells}</tr>`;
+    }).join('');
+}
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+</script>
+</body>
+</html>

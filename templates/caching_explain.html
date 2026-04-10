@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Caching — System Design</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#cbd5e1;line-height:1.7}
+        a{color:#38bdf8;text-decoration:none}a:hover{text-decoration:underline}
+        .top-bar{background:#1e293b;border-bottom:1px solid #334155;padding:.75rem 2rem;display:flex;align-items:center;gap:1rem;position:sticky;top:0;z-index:10}
+        .top-bar .sep{color:#475569}
+        .container{max-width:860px;margin:0 auto;padding:2rem 1.5rem 4rem}
+        h1{font-size:2rem;color:#f1f5f9;margin-bottom:.25rem}
+        .subtitle{color:#64748b;margin-bottom:2rem;font-size:.95rem}
+        h2{font-size:1.35rem;color:#e2e8f0;margin-top:2.5rem;margin-bottom:.75rem;padding-bottom:.3rem;border-bottom:1px solid #1e3a5f}
+        h3{font-size:1.05rem;color:#93c5fd;margin-top:1.5rem;margin-bottom:.5rem}
+        p{margin-bottom:.75rem}ul,ol{margin-left:1.5rem;margin-bottom:.75rem}li{margin-bottom:.3rem}
+        table{width:100%;border-collapse:collapse;margin-bottom:1rem;font-size:.9rem}
+        th,td{text-align:left;padding:.5rem .75rem;border:1px solid #334155}
+        th{background:#1e293b;color:#93c5fd;font-weight:600}td{background:#0f172a}
+        pre{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:1rem 1.25rem;overflow-x:auto;margin-bottom:1rem;font-size:.85rem;line-height:1.5;color:#e2e8f0}
+        code{font-family:'Cascadia Code','Fira Code',Consolas,monospace}
+        p code,li code{background:#1e293b;padding:.15rem .4rem;border-radius:4px;font-size:.85em;color:#93c5fd}
+        .callout{background:#1e293b;border-left:4px solid #38bdf8;padding:.75rem 1rem;border-radius:0 8px 8px 0;margin-bottom:1rem}
+        .callout.green{border-left-color:#4ade80}.callout.yellow{border-left-color:#facc15}.callout.red{border-left-color:#f87171}
+        .toc{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:1rem 1.5rem;margin-bottom:2rem}
+        .toc h3{margin-top:0;color:#e2e8f0}.toc ol{margin-bottom:0}
+        .diagram{text-align:center;margin:1.5rem 0}.diagram pre{display:inline-block;text-align:left}
+        .cta{display:inline-block;background:#1e3a5f;color:#38bdf8;padding:.5rem 1.25rem;border-radius:8px;font-weight:500;margin-top:.5rem;margin-right:.5rem;border:1px solid #2563eb33;transition:background .2s}
+        .cta:hover{background:#1e4a7f;text-decoration:none}
+    </style>
+</head>
+<body>
+<div class="top-bar">
+    <a href="/">← Portfolio</a><span class="sep">|</span>
+    <a href="/caching/app">Try It</a><span class="sep">|</span>
+    <a href="/apidocs/#/Caching">Swagger</a>
+</div>
+<div class="container">
+
+<h1>⚡ Caching — System Design</h1>
+<p class="subtitle">Trading memory for speed — the most impactful optimization in distributed systems</p>
+
+<div class="toc">
+    <h3>Contents</h3>
+    <ol>
+        <li><a href="#why">Why Cache?</a></li>
+        <li><a href="#where">Where to Cache</a></li>
+        <li><a href="#policies">Eviction Policies</a></li>
+        <li><a href="#patterns">Cache Patterns</a></li>
+        <li><a href="#consistency">Cache Consistency</a></li>
+        <li><a href="#sizing">Cache Sizing</a></li>
+        <li><a href="#distributed">Distributed Caching</a></li>
+        <li><a href="#pitfalls">Common Pitfalls</a></li>
+    </ol>
+</div>
+
+<h2 id="why">1. Why Cache?</h2>
+<div class="diagram">
+<pre><code>Without cache:   Client → Server → Database (200ms)
+With cache:      Client → Server → Cache (1ms) ✓ 95% of the time
+                                 → Database (200ms) ✗ 5% cache miss</code></pre>
+</div>
+<p>A cache with 95% hit rate reduces average latency from 200ms to ~11ms — an <strong>18× speedup</strong>.</p>
+
+<h2 id="where">2. Where to Cache</h2>
+<table>
+    <tr><th>Layer</th><th>Example</th><th>Latency</th></tr>
+    <tr><td>Browser</td><td>HTTP cache headers, localStorage</td><td>0 ms</td></tr>
+    <tr><td>CDN</td><td>CloudFront, Cloudflare</td><td>5–50 ms</td></tr>
+    <tr><td>Application</td><td>In-process (HashMap, Guava)</td><td>&lt; 1 ms</td></tr>
+    <tr><td>Distributed cache</td><td>Redis, Memcached</td><td>1–5 ms</td></tr>
+    <tr><td>Database</td><td>Query cache, buffer pool</td><td>1–10 ms</td></tr>
+</table>
+
+<h2 id="policies">3. Eviction Policies</h2>
+<table>
+    <tr><th>Policy</th><th>Evicts</th><th>Best for</th><th>Weakness</th></tr>
+    <tr><td><strong>LRU</strong></td><td>Least recently used</td><td>General purpose, temporal locality</td><td>One-time scans pollute cache</td></tr>
+    <tr><td><strong>LFU</strong></td><td>Least frequently used</td><td>Stable popularity (hot keys)</td><td>Slow to adapt to new trends</td></tr>
+    <tr><td><strong>FIFO</strong></td><td>Oldest inserted</td><td>Simple, low overhead</td><td>Ignores access patterns</td></tr>
+    <tr><td><strong>Random</strong></td><td>Random item</td><td>Surprisingly competitive</td><td>No intelligence</td></tr>
+    <tr><td><strong>TTL</strong></td><td>Expired items</td><td>Time-sensitive data</td><td>Doesn't consider frequency</td></tr>
+</table>
+
+<div class="callout green">
+    <strong>LRU is the default choice</strong> for most systems. It's simple, performs well with temporal locality (recent = likely accessed again), and is O(1) with a hash map + doubly linked list.
+</div>
+
+<h2 id="patterns">4. Cache Patterns</h2>
+<h3>Cache-Aside (Lazy Loading)</h3>
+<pre><code>1. App checks cache
+2. Cache miss → query database
+3. Store result in cache
+4. Return to client
+
+✅ Only caches what's needed
+❌ First request always slow (cold start)</code></pre>
+
+<h3>Write-Through</h3>
+<pre><code>1. App writes to cache AND database simultaneously
+2. Cache always has latest data
+
+✅ Cache is always fresh
+❌ Write latency increases (two writes)</code></pre>
+
+<h3>Write-Behind (Write-Back)</h3>
+<pre><code>1. App writes to cache only
+2. Cache asynchronously writes to database
+
+✅ Fast writes
+❌ Risk of data loss if cache crashes</code></pre>
+
+<h2 id="consistency">5. Cache Consistency</h2>
+<p>The hardest problem in caching: keeping cache and database in sync.</p>
+<table>
+    <tr><th>Strategy</th><th>Approach</th><th>Trade-off</th></tr>
+    <tr><td>TTL expiration</td><td>Cache entries expire after N seconds</td><td>Stale reads within TTL window</td></tr>
+    <tr><td>Cache invalidation</td><td>Delete cache key on DB write</td><td>Complex, race conditions possible</td></tr>
+    <tr><td>Read-your-writes</td><td>User reads from cache only after their write propagates</td><td>Complex client logic</td></tr>
+</table>
+
+<div class="callout red">
+    <strong>"There are only two hard things in computer science: cache invalidation and naming things."</strong> — Phil Karlton
+</div>
+
+<h2 id="sizing">6. Cache Sizing</h2>
+<pre><code>Rule of thumb: Cache the top 20% of data → serves 80% of requests
+
+Example:
+  Total dataset: 100M records × 500 bytes = 50 GB
+  Cache 20%: 10M records × 500 bytes = 5 GB
+  → Fits in a single Redis instance</code></pre>
+
+<h2 id="distributed">7. Distributed Caching</h2>
+<div class="diagram">
+<pre><code>App Server 1 ─┐
+App Server 2 ─┼──► Redis Cluster (sharded by key hash)
+App Server 3 ─┘    ├── Shard 1 (keys a-m)
+                    └── Shard 2 (keys n-z)</code></pre>
+</div>
+<p>Use <strong>consistent hashing</strong> (see that project!) to distribute keys across Redis nodes with minimal remapping on scale events.</p>
+
+<h2 id="pitfalls">8. Common Pitfalls</h2>
+<ul>
+    <li><strong>Cache stampede:</strong> Many requests for same expired key → all hit DB simultaneously. Fix: locking or staggered TTLs.</li>
+    <li><strong>Cache penetration:</strong> Requests for non-existent keys always miss. Fix: cache negative results.</li>
+    <li><strong>Hot key:</strong> One key gets extreme traffic. Fix: replicate hot keys or use local cache.</li>
+    <li><strong>Big key:</strong> One cache entry is huge. Fix: split into smaller keys or compress.</li>
+</ul>
+
+<h2>Try It</h2>
+<p>Run lookups and compare LRU, LFU, FIFO, Random, and TTL caches side by side:</p>
+<a href="/caching/app" class="cta">Try the Cache Demo</a>
+<a href="/" class="cta">← Back to Portfolio</a>
+
+</div>
+</body>
+</html>

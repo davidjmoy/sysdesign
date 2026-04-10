@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Azure Well-Architected Framework — System Design</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#cbd5e1;min-height:100vh}
+        a{color:#38bdf8;text-decoration:none}a:hover{text-decoration:underline}
+        .top-bar{background:#1e293b;border-bottom:1px solid #334155;padding:.5rem 1.5rem;display:flex;align-items:center;gap:1rem}
+        .top-bar .sep{color:#475569}
+        .container{max-width:900px;margin:0 auto;padding:1.5rem 1.5rem 4rem}
+        h1{font-size:1.8rem;color:#f1f5f9;margin-bottom:.5rem}
+        h2{font-size:1.3rem;color:#e2e8f0;margin-top:2rem;margin-bottom:.5rem;padding-bottom:.3rem;border-bottom:1px solid #334155}
+        h3{font-size:1.05rem;color:#f1f5f9;margin-top:1.25rem;margin-bottom:.4rem}
+        p{line-height:1.7;margin-bottom:.75rem;font-size:.95rem}
+        ul,ol{margin:.5rem 0 1rem 1.5rem;line-height:1.7;font-size:.95rem}
+        li{margin-bottom:.3rem}
+        code{background:#1e293b;padding:.15rem .4rem;border-radius:4px;font-size:.85rem;color:#38bdf8}
+        .callout{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:1rem 1.2rem;margin:1rem 0}
+        .callout-title{font-weight:700;color:#f1f5f9;margin-bottom:.4rem;display:flex;align-items:center;gap:.4rem}
+        .pillar-card{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:1rem 1.2rem;margin:.75rem 0}
+        .pillar-card h3{margin-top:0;display:flex;align-items:center;gap:.5rem}
+        .pillar-card .pillar-color{display:inline-block;width:10px;height:10px;border-radius:50%}
+        .diagram{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:1.5rem;margin:1rem 0;font-family:'Courier New',monospace;font-size:.8rem;white-space:pre;overflow-x:auto;color:#94a3b8;line-height:1.5}
+        .tag{display:inline-block;background:#0f172a;color:#38bdf8;padding:.15rem .5rem;border-radius:999px;font-size:.75rem;border:1px solid #1e3a5f;margin:.1rem}
+        strong{color:#f1f5f9}
+    </style>
+</head>
+<body>
+<div class="top-bar">
+    <a href="/">← Portfolio</a><span class="sep">|</span>
+    <a href="/wellarchitected/app">Try It</a><span class="sep">|</span>
+    <a href="/apidocs/#/Well-Architected">Swagger</a>
+</div>
+
+<div class="container">
+    <h1>🏗️ Azure Well-Architected Framework</h1>
+    <p>A comprehensive guide to building reliable, secure, cost-effective, operationally excellent, and performant workloads on Microsoft Azure — modeled after the <strong>AWS Well-Architected Tool</strong> but adapted for Azure services and best practices.</p>
+
+    <h2>What is the Well-Architected Framework?</h2>
+    <p>The <strong>Azure Well-Architected Framework</strong> is a set of guiding tenets to improve the quality of a workload. It's organized around five pillars that represent the key concerns of cloud architecture:</p>
+
+    <div class="diagram">
+    ┌─────────────────────────────────────────────────────────────┐
+    │              Azure Well-Architected Framework               │
+    │                                                             │
+    │  ┌────────────┐ ┌──────────┐ ┌───────────┐                │
+    │  │ Reliability │ │ Security │ │   Cost    │                │
+    │  │   🛡️       │ │   🔒     │ │   💰      │                │
+    │  └────────────┘ └──────────┘ └───────────┘                │
+    │                                                             │
+    │  ┌───────────────────┐ ┌──────────────────────┐            │
+    │  │   Operational     │ │    Performance       │            │
+    │  │   Excellence ⚙️   │ │    Efficiency 🚀     │            │
+    │  └───────────────────┘ └──────────────────────┘            │
+    │                                                             │
+    │  ┌─────────────────────────────────────────────┐           │
+    │  │        Azure Well-Architected Review        │           │
+    │  │   Questions → Scores → Recommendations      │           │
+    │  └─────────────────────────────────────────────┘           │
+    └─────────────────────────────────────────────────────────────┘</div>
+
+    <h2>The Five Pillars</h2>
+
+    <div class="pillar-card">
+        <h3><span class="pillar-color" style="background:#3b82f6"></span> 🛡️ Reliability</h3>
+        <p>The ability of a system to <strong>recover from failures and continue to function</strong>. This includes designing for high availability, implementing disaster recovery, and ensuring the system can handle increasing demand gracefully.</p>
+        <p><strong>Key Azure services:</strong></p>
+        <ul>
+            <li><strong>Availability Zones</strong> — Protect against datacenter failures</li>
+            <li><strong>Azure Site Recovery</strong> — Disaster recovery orchestration</li>
+            <li><strong>Azure Traffic Manager / Front Door</strong> — Global load balancing with failover</li>
+            <li><strong>Azure Chaos Studio</strong> — Controlled fault injection testing</li>
+            <li><strong>Azure Monitor Alerts</strong> — Proactive failure detection</li>
+        </ul>
+        <p><strong>Key patterns:</strong> <span class="tag">Retry + Backoff</span> <span class="tag">Circuit Breaker</span> <span class="tag">Bulkhead</span> <span class="tag">Health Endpoint Monitoring</span></p>
+    </div>
+
+    <div class="pillar-card">
+        <h3><span class="pillar-color" style="background:#ef4444"></span> 🔒 Security</h3>
+        <p><strong>Protect your application and data</strong> through defense-in-depth strategies. Security spans identity, network, data, and application layers.</p>
+        <p><strong>Key Azure services:</strong></p>
+        <ul>
+            <li><strong>Azure AD (Entra ID)</strong> — Centralized identity with MFA, Conditional Access</li>
+            <li><strong>Azure Key Vault</strong> — Secrets, keys, and certificate management</li>
+            <li><strong>Microsoft Defender for Cloud</strong> — Continuous security posture management</li>
+            <li><strong>Azure Private Link / Private Endpoints</strong> — Network isolation for PaaS</li>
+            <li><strong>Azure Firewall / NSGs</strong> — Network segmentation and traffic filtering</li>
+        </ul>
+        <p><strong>Key patterns:</strong> <span class="tag">Zero Trust</span> <span class="tag">Least Privilege</span> <span class="tag">Defense in Depth</span> <span class="tag">Encryption Everywhere</span></p>
+    </div>
+
+    <div class="pillar-card">
+        <h3><span class="pillar-color" style="background:#22c55e"></span> 💰 Cost Optimization</h3>
+        <p><strong>Manage costs</strong> to maximize the value delivered. This means understanding spending, choosing the right pricing models, and eliminating waste.</p>
+        <p><strong>Key Azure services:</strong></p>
+        <ul>
+            <li><strong>Azure Cost Management + Billing</strong> — Budget tracking and forecasting</li>
+            <li><strong>Azure Advisor</strong> — (Cost) Right-sizing and reservation recommendations</li>
+            <li><strong>Azure Reservations / Savings Plans</strong> — Commit for discounts (up to 72%)</li>
+            <li><strong>Azure Spot VMs</strong> — Up to 90% discount for interruptible workloads</li>
+            <li><strong>Azure DevTest Labs</strong> — Auto-shutdown for non-production environments</li>
+        </ul>
+        <p><strong>Key patterns:</strong> <span class="tag">Right-sizing</span> <span class="tag">Auto-shutdown</span> <span class="tag">Storage Tiering</span> <span class="tag">Tagging Strategy</span></p>
+    </div>
+
+    <div class="pillar-card">
+        <h3><span class="pillar-color" style="background:#a855f7"></span> ⚙️ Operational Excellence</h3>
+        <p><strong>Run and monitor systems</strong> to deliver business value and continuously improve supporting processes and procedures.</p>
+        <p><strong>Key Azure services:</strong></p>
+        <ul>
+            <li><strong>Azure DevOps / GitHub Actions</strong> — CI/CD pipelines</li>
+            <li><strong>Azure Monitor + Log Analytics</strong> — Centralized observability</li>
+            <li><strong>Application Insights</strong> — APM with distributed tracing</li>
+            <li><strong>Azure Automation</strong> — Runbooks for automated remediation</li>
+            <li><strong>Bicep / Terraform</strong> — Infrastructure as Code</li>
+        </ul>
+        <p><strong>Key patterns:</strong> <span class="tag">Infrastructure as Code</span> <span class="tag">Blue-Green Deploys</span> <span class="tag">Observability</span> <span class="tag">Incident Response</span></p>
+    </div>
+
+    <div class="pillar-card">
+        <h3><span class="pillar-color" style="background:#f59e0b"></span> 🚀 Performance Efficiency</h3>
+        <p><strong>Use computing resources efficiently</strong> to meet system requirements and maintain that efficiency as demand changes and technologies evolve.</p>
+        <p><strong>Key Azure services:</strong></p>
+        <ul>
+            <li><strong>Azure Autoscale</strong> — Scale compute based on metrics or schedule</li>
+            <li><strong>Azure Front Door / CDN</strong> — Global content delivery and acceleration</li>
+            <li><strong>Azure Cache for Redis</strong> — In-memory caching for hot data</li>
+            <li><strong>Azure Load Testing</strong> — Validate performance at scale</li>
+            <li><strong>Azure Service Bus / Event Grid</strong> — Async messaging and decoupling</li>
+        </ul>
+        <p><strong>Key patterns:</strong> <span class="tag">Autoscaling</span> <span class="tag">Caching</span> <span class="tag">CQRS</span> <span class="tag">Queue-Based Load Leveling</span></p>
+    </div>
+
+    <h2>How the Review Tool Works</h2>
+
+    <div class="diagram">
+    User creates review     →  Answer questions per pillar
+            │                          │
+            ▼                          ▼
+    ┌──────────────┐         ┌──────────────────┐
+    │  Workload    │         │  35 Questions     │
+    │  Metadata    │         │  across 5 pillars │
+    └──────────────┘         └──────────────────┘
+                                       │
+                         Yes / Partial / No / N/A
+                                       │
+                                       ▼
+                             ┌──────────────────┐
+                             │  Scoring Engine   │
+                             │  Weighted average │
+                             │  per pillar       │
+                             └──────────────────┘
+                                       │
+                              ┌────────┴────────┐
+                              ▼                 ▼
+                    ┌─────────────┐   ┌──────────────────┐
+                    │ Radar Chart │   │ Prioritized       │
+                    │ + Scores    │   │ Recommendations   │
+                    └─────────────┘   └──────────────────┘</div>
+
+    <h3>Scoring Methodology</h3>
+    <ul>
+        <li><strong>Yes</strong> = 100% — the practice is fully implemented</li>
+        <li><strong>Partial</strong> = 50% — partially implemented or planned</li>
+        <li><strong>No</strong> = 0% — not implemented</li>
+        <li><strong>N/A</strong> = excluded from scoring</li>
+    </ul>
+    <p>Each question has a <strong>weight</strong> (1–3) reflecting its impact. The weighted average produces a per-pillar score (0–100%), and the overall score is the average across all scored pillars.</p>
+
+    <h3>Recommendations Priority</h3>
+    <p>Questions answered "No" or "Partial" generate recommendations ranked by weight:</p>
+    <ul>
+        <li><strong>High</strong> (weight 3) — Critical gaps that should be addressed immediately</li>
+        <li><strong>Medium</strong> (weight 2) — Important improvements for the near-term</li>
+        <li><strong>Low</strong> (weight 1) — Nice-to-have optimizations</li>
+    </ul>
+
+    <h2>Comparison: AWS vs Azure Well-Architected</h2>
+    <div class="callout">
+        <div class="callout-title">🔄 Framework Mapping</div>
+        <p>Both frameworks share the same five core pillars. The key difference is the <strong>specific services and tooling</strong> recommended:</p>
+        <ul>
+            <li><strong>AWS Well-Architected Tool</strong> → <strong>Azure Well-Architected Review</strong> (this tool)</li>
+            <li><strong>AWS Trusted Advisor</strong> → <strong>Azure Advisor</strong></li>
+            <li><strong>AWS CloudFormation</strong> → <strong>Azure Bicep / ARM Templates</strong></li>
+            <li><strong>AWS CloudWatch</strong> → <strong>Azure Monitor + Log Analytics</strong></li>
+            <li><strong>AWS IAM</strong> → <strong>Azure AD (Entra ID) + Azure RBAC</strong></li>
+            <li><strong>AWS Cost Explorer</strong> → <strong>Azure Cost Management</strong></li>
+        </ul>
+        <p>AWS also includes a <strong>Sustainability</strong> pillar (6th), which Azure addresses through the <strong>Azure Emissions Dashboard</strong> and sustainability guidance separately.</p>
+    </div>
+
+    <h2>Architecture: This Implementation</h2>
+
+    <div class="diagram">
+    ┌──────────────────────────────────────────┐
+    │            Browser (SPA-like)            │
+    │  ┌─────────┐  ┌──────────┐  ┌────────┐  │
+    │  │ Step Nav │  │Questions │  │ Radar  │  │
+    │  │         │  │ + Answers│  │ Chart  │  │
+    │  └─────────┘  └──────────┘  └────────┘  │
+    └─────────────────┬────────────────────────┘
+                      │ REST API
+                      ▼
+    ┌──────────────────────────────────────────┐
+    │         Flask Blueprint (/wa/api)        │
+    │  ┌──────────┐  ┌──────────┐             │
+    │  │  Routes  │  │  Review  │             │
+    │  │          │→ │  Engine  │             │
+    │  └──────────┘  └──────────┘             │
+    │                      │                   │
+    │              ┌───────┴───────┐           │
+    │              │ In-memory     │           │
+    │              │ Review Store  │           │
+    │              │ (dict-based)  │           │
+    │              └───────────────┘           │
+    └──────────────────────────────────────────┘</div>
+
+    <div class="callout">
+        <div class="callout-title">💡 Design Decisions</div>
+        <ul>
+            <li><strong>In-memory storage</strong> — Reviews are stored in a Python dict for simplicity; a production version would use Cosmos DB or Azure SQL</li>
+            <li><strong>Weighted scoring</strong> — Higher-weight questions impact the pillar score more, reflecting real-world criticality</li>
+            <li><strong>Canvas radar chart</strong> — Pure HTML5 Canvas with no external chart library dependency</li>
+            <li><strong>Bulk answer API</strong> — Saves all answers per pillar in one request to minimize round trips</li>
+            <li><strong>Client-side state</strong> — Answers are tracked in JS and synced when navigating, enabling offline-first usage</li>
+        </ul>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notifications — System Design</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#cbd5e1;line-height:1.7}a{color:#38bdf8;text-decoration:none}a:hover{text-decoration:underline}.top-bar{background:#1e293b;border-bottom:1px solid #334155;padding:.75rem 2rem;display:flex;align-items:center;gap:1rem;position:sticky;top:0;z-index:10}.top-bar .sep{color:#475569}.container{max-width:860px;margin:0 auto;padding:2rem 1.5rem 4rem}h1{font-size:2rem;color:#f1f5f9;margin-bottom:.25rem}.subtitle{color:#64748b;margin-bottom:2rem;font-size:.95rem}h2{font-size:1.35rem;color:#e2e8f0;margin-top:2.5rem;margin-bottom:.75rem;padding-bottom:.3rem;border-bottom:1px solid #1e3a5f}h3{font-size:1.05rem;color:#93c5fd;margin-top:1.5rem;margin-bottom:.5rem}p{margin-bottom:.75rem}ul,ol{margin-left:1.5rem;margin-bottom:.75rem}li{margin-bottom:.3rem}table{width:100%;border-collapse:collapse;margin-bottom:1rem;font-size:.9rem}th,td{text-align:left;padding:.5rem .75rem;border:1px solid #334155}th{background:#1e293b;color:#93c5fd;font-weight:600}td{background:#0f172a}pre{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:1rem 1.25rem;overflow-x:auto;margin-bottom:1rem;font-size:.85rem;line-height:1.5;color:#e2e8f0}code{font-family:'Cascadia Code','Fira Code',Consolas,monospace}p code,li code{background:#1e293b;padding:.15rem .4rem;border-radius:4px;font-size:.85em;color:#93c5fd}.callout{background:#1e293b;border-left:4px solid #38bdf8;padding:.75rem 1rem;border-radius:0 8px 8px 0;margin-bottom:1rem}.callout.green{border-left-color:#4ade80}.callout.yellow{border-left-color:#facc15}.callout.red{border-left-color:#f87171}.toc{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:1rem 1.5rem;margin-bottom:2rem}.toc h3{margin-top:0;color:#e2e8f0}.toc ol{margin-bottom:0}.diagram{text-align:center;margin:1.5rem 0}.diagram pre{display:inline-block;text-align:left}.cta{display:inline-block;background:#1e3a5f;color:#38bdf8;padding:.5rem 1.25rem;border-radius:8px;font-weight:500;margin-top:.5rem;margin-right:.5rem;border:1px solid #2563eb33;transition:background .2s}.cta:hover{background:#1e4a7f;text-decoration:none}
+    </style>
+</head>
+<body>
+<div class="top-bar"><a href="/">← Portfolio</a><span class="sep">|</span><a href="/notifications/app">Try It</a><span class="sep">|</span><a href="/apidocs/#/Notifications">Swagger</a></div>
+<div class="container">
+
+<h1>🔔 Notifications — System Design</h1>
+<p class="subtitle">Real-time push notifications using Server-Sent Events</p>
+
+<div class="toc"><h3>Contents</h3><ol>
+    <li><a href="#push-vs-pull">Push vs Pull</a></li>
+    <li><a href="#protocols">Real-Time Protocols</a></li>
+    <li><a href="#sse">Server-Sent Events (SSE)</a></li>
+    <li><a href="#architecture">Architecture</a></li>
+    <li><a href="#fanout">Fan-Out Strategies</a></li>
+    <li><a href="#priority">Priority & Routing</a></li>
+    <li><a href="#scale">Scaling</a></li>
+    <li><a href="#real-world">Real-World Systems</a></li>
+</ol></div>
+
+<h2 id="push-vs-pull">1. Push vs Pull</h2>
+<table>
+    <tr><th>Approach</th><th>How</th><th>Latency</th><th>Server load</th></tr>
+    <tr><td><strong>Polling</strong></td><td>Client asks every N seconds</td><td>Up to N seconds</td><td>High (wasteful requests)</td></tr>
+    <tr><td><strong>Long Polling</strong></td><td>Client holds request until data arrives</td><td>Near-instant</td><td>Medium (open connections)</td></tr>
+    <tr><td><strong>Push (SSE/WS)</strong></td><td>Server pushes when data is ready</td><td>Instant (~ms)</td><td>Low (efficient)</td></tr>
+</table>
+
+<h2 id="protocols">2. Real-Time Protocols</h2>
+<table>
+    <tr><th>Protocol</th><th>Direction</th><th>Transport</th><th>Best for</th></tr>
+    <tr><td><strong>SSE</strong></td><td>Server → Client</td><td>HTTP (text/event-stream)</td><td>Notifications, feeds, dashboards</td></tr>
+    <tr><td><strong>WebSocket</strong></td><td>Bidirectional</td><td>Upgraded HTTP → WS</td><td>Chat, gaming, collaboration</td></tr>
+    <tr><td><strong>gRPC Streaming</strong></td><td>Both</td><td>HTTP/2</td><td>Microservice events</td></tr>
+    <tr><td><strong>Webhook</strong></td><td>Server → Server</td><td>HTTP POST</td><td>Third-party integrations</td></tr>
+</table>
+
+<div class="callout green">
+    <strong>SSE is ideal for notifications</strong> — it's one-way (server pushes), auto-reconnects, works through proxies, and needs no special libraries. WebSocket is overkill when the client doesn't need to send data back.
+</div>
+
+<h2 id="sse">3. Server-Sent Events (SSE)</h2>
+<pre><code>// Client (JavaScript — 3 lines!)
+const source = new EventSource('/api/stream/alerts');
+source.addEventListener('notification', (e) => {
+    const data = JSON.parse(e.data);
+    showNotification(data);
+});
+
+// Server (HTTP response)
+HTTP/1.1 200 OK
+Content-Type: text/event-stream
+Cache-Control: no-cache
+Connection: keep-alive
+
+event: notification
+data: {"title":"CPU spike","priority":"critical"}
+
+event: notification
+data: {"title":"Deploy complete","priority":"normal"}</code></pre>
+
+<h3>SSE Features</h3>
+<ul>
+    <li><strong>Auto-reconnect</strong> — browser reconnects automatically on disconnect</li>
+    <li><strong>Event types</strong> — <code>event:</code> field lets you dispatch different handlers</li>
+    <li><strong>Last-Event-ID</strong> — browser sends ID on reconnect for replay</li>
+    <li><strong>Text-based</strong> — works through HTTP proxies and CDNs</li>
+</ul>
+
+<h2 id="architecture">4. Architecture</h2>
+<div class="diagram">
+<pre><code>┌──────────┐   publish    ┌───────────────┐    SSE push     ┌──────────┐
+│ Producer  │ ───────────►│  Notification  │ ──────────────► │ Client A │
+│ (API/Job) │             │     Hub        │                 │ (browser)│
+└──────────┘              │                │    SSE push     ┌──────────┐
+                          │  ┌──────────┐  │ ──────────────► │ Client B │
+                          │  │ Channel: │  │                 └──────────┘
+                          │  │ alerts   │  │
+                          │  │ deploys  │  │    SSE push     ┌──────────┐
+                          │  │ orders   │  │ ──────────────► │ Client C │
+                          │  └──────────┘  │                 └──────────┘
+                          └───────────────┘
+                               Fan-out: 1 publish → N subscribers</code></pre>
+</div>
+
+<h2 id="fanout">5. Fan-Out Strategies</h2>
+<table>
+    <tr><th>Strategy</th><th>How</th><th>Best for</th></tr>
+    <tr><td>Channel-based</td><td>Subscribers pick channels (alerts, orders)</td><td>Topic subscriptions</td></tr>
+    <tr><td>User-based</td><td>Each user has their own queue</td><td>Personal notifications</td></tr>
+    <tr><td>Broadcast</td><td>Every connected client gets every message</td><td>System alerts</td></tr>
+    <tr><td>Tag-based</td><td>Subscribers filter by tags/rules</td><td>Complex routing</td></tr>
+</table>
+
+<h2 id="priority">6. Priority & Routing</h2>
+<pre><code>Priority levels:
+  critical → Immediate push + sound + badge
+  high     → Immediate push
+  normal   → Push when convenient (batch OK)
+  low      → Silent, show in feed only
+
+Routing rules:
+  if priority == "critical":
+      push_all_channels()  # SMS + email + push + in-app
+  elif priority == "high":
+      push_notification() + in_app()
+  else:
+      in_app_only()</code></pre>
+
+<h2 id="scale">7. Scaling</h2>
+<ul>
+    <li><strong>Single server:</strong> Each open SSE connection holds a thread/coroutine. ~10K concurrent connections per server with async frameworks.</li>
+    <li><strong>Multi-server:</strong> Use Redis Pub/Sub or Kafka to fan out across servers. Each server subscribes to the message bus and pushes to its local connections.</li>
+    <li><strong>Connection limits:</strong> Browsers limit ~6 SSE connections per domain. Use a single <code>/stream/all</code> endpoint and filter client-side.</li>
+</ul>
+
+<h2 id="real-world">8. Real-World Systems</h2>
+<table>
+    <tr><th>System</th><th>Approach</th></tr>
+    <tr><td>GitHub</td><td>SSE for live PR updates, action status</td></tr>
+    <tr><td>Slack</td><td>WebSocket for real-time messages + notifications</td></tr>
+    <tr><td>Firebase FCM</td><td>Managed push notification service</td></tr>
+    <tr><td>AWS SNS</td><td>Pub/Sub for fan-out to SMS, email, Lambda, SQS</td></tr>
+    <tr><td>Grafana</td><td>SSE for live dashboard updates</td></tr>
+</table>
+
+<h2>Try It</h2>
+<p>Subscribe to channels and watch notifications arrive in real-time via SSE:</p>
+<a href="/notifications/app" class="cta">Try Notifications</a>
+<a href="/" class="cta">← Back to Portfolio</a>
+</div>
+</body>
+</html>

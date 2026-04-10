@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rate Limiter — System Design</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#cbd5e1;line-height:1.7}
+        a{color:#38bdf8;text-decoration:none}a:hover{text-decoration:underline}
+        .top-bar{background:#1e293b;border-bottom:1px solid #334155;padding:.75rem 2rem;display:flex;align-items:center;gap:1rem;position:sticky;top:0;z-index:10}
+        .top-bar .sep{color:#475569}
+        .container{max-width:860px;margin:0 auto;padding:2rem 1.5rem 4rem}
+        h1{font-size:2rem;color:#f1f5f9;margin-bottom:.25rem}
+        .subtitle{color:#64748b;margin-bottom:2rem;font-size:.95rem}
+        h2{font-size:1.35rem;color:#e2e8f0;margin-top:2.5rem;margin-bottom:.75rem;padding-bottom:.3rem;border-bottom:1px solid #1e3a5f}
+        h3{font-size:1.05rem;color:#93c5fd;margin-top:1.5rem;margin-bottom:.5rem}
+        p{margin-bottom:.75rem}
+        ul,ol{margin-left:1.5rem;margin-bottom:.75rem}
+        li{margin-bottom:.3rem}
+        table{width:100%;border-collapse:collapse;margin-bottom:1rem;font-size:.9rem}
+        th,td{text-align:left;padding:.5rem .75rem;border:1px solid #334155}
+        th{background:#1e293b;color:#93c5fd;font-weight:600}
+        td{background:#0f172a}
+        pre{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:1rem 1.25rem;overflow-x:auto;margin-bottom:1rem;font-size:.85rem;line-height:1.5;color:#e2e8f0}
+        code{font-family:'Cascadia Code','Fira Code',Consolas,monospace}
+        p code,li code{background:#1e293b;padding:.15rem .4rem;border-radius:4px;font-size:.85em;color:#93c5fd}
+        .callout{background:#1e293b;border-left:4px solid #38bdf8;padding:.75rem 1rem;border-radius:0 8px 8px 0;margin-bottom:1rem}
+        .callout.green{border-left-color:#4ade80}
+        .callout.yellow{border-left-color:#facc15}
+        .callout.red{border-left-color:#f87171}
+        .toc{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:1rem 1.5rem;margin-bottom:2rem}
+        .toc h3{margin-top:0;color:#e2e8f0}.toc ol{margin-bottom:0}
+        .diagram{text-align:center;margin:1.5rem 0}
+        .diagram pre{display:inline-block;text-align:left}
+        .cta{display:inline-block;background:#1e3a5f;color:#38bdf8;padding:.5rem 1.25rem;border-radius:8px;font-weight:500;margin-top:.5rem;margin-right:.5rem;border:1px solid #2563eb33;transition:background .2s}
+        .cta:hover{background:#1e4a7f;text-decoration:none}
+    </style>
+</head>
+<body>
+
+<div class="top-bar">
+    <a href="/">← Portfolio</a>
+    <span class="sep">|</span>
+    <a href="/ratelimiter/app">Try It</a>
+    <span class="sep">|</span>
+    <a href="/apidocs/#/Rate%20Limiter">Swagger</a>
+</div>
+
+<div class="container">
+
+<h1>🚦 Rate Limiter — System Design</h1>
+<p class="subtitle">Protecting services from abuse with request throttling</p>
+
+<div class="toc">
+    <h3>Contents</h3>
+    <ol>
+        <li><a href="#why">Why Rate Limiting?</a></li>
+        <li><a href="#algorithms">Algorithms</a></li>
+        <li><a href="#token-bucket">Token Bucket (Deep Dive)</a></li>
+        <li><a href="#sliding-window">Sliding Window Counter</a></li>
+        <li><a href="#distributed">Distributed Rate Limiting</a></li>
+        <li><a href="#where">Where to Apply</a></li>
+        <li><a href="#response">Response Design (429)</a></li>
+        <li><a href="#tradeoffs">Trade-offs</a></li>
+    </ol>
+</div>
+
+<h2 id="why">1. Why Rate Limiting?</h2>
+<ul>
+    <li><strong>Prevent abuse</strong> — stop brute-force attacks, scraping, spam</li>
+    <li><strong>Protect resources</strong> — prevent a single client from starving others</li>
+    <li><strong>Cost control</strong> — limit expensive API calls</li>
+    <li><strong>Ensure fairness</strong> — equal access across all users</li>
+    <li><strong>Meet SLAs</strong> — keep response times predictable under load</li>
+</ul>
+
+<h2 id="algorithms">2. Common Algorithms</h2>
+<table>
+    <tr><th>Algorithm</th><th>How it works</th><th>Pros</th><th>Cons</th></tr>
+    <tr><td>Token Bucket</td><td>Tokens added at fixed rate; each request costs 1 token</td><td>Allows bursts, smooth, memory-efficient</td><td>Needs atomic operations</td></tr>
+    <tr><td>Leaky Bucket</td><td>Requests queue and drain at fixed rate</td><td>Perfectly smooth output</td><td>No bursting, can add latency</td></tr>
+    <tr><td>Fixed Window</td><td>Count requests per time window</td><td>Simple, low memory</td><td>Burst at window boundaries (2× limit)</td></tr>
+    <tr><td>Sliding Window Log</td><td>Track timestamp of every request</td><td>Precise</td><td>High memory (stores all timestamps)</td></tr>
+    <tr><td>Sliding Window Counter</td><td>Weighted count of current + previous window</td><td>Smooth, low memory</td><td>Approximate (~0.003% error)</td></tr>
+</table>
+
+<h2 id="token-bucket">3. Token Bucket — Deep Dive</h2>
+<div class="diagram">
+<pre><code>    Tokens added at rate R
+          │
+          ▼
+    ┌─────────────┐
+    │  ● ● ● ● ●  │  ← Bucket (capacity C)
+    │  ● ● ●      │
+    └──────┬──────┘
+           │ consume 1 token per request
+           ▼
+    ┌─────────────┐
+    │   Request    │
+    │  Processor   │
+    └─────────────┘
+
+  If tokens ≥ 1  → Allow, tokens -= 1
+  If tokens < 1  → Reject (429)</code></pre>
+</div>
+
+<p>Parameters:</p>
+<ul>
+    <li><strong>Rate (R)</strong> — tokens added per second (sustained throughput)</li>
+    <li><strong>Capacity (C)</strong> — max tokens in bucket (burst size)</li>
+</ul>
+
+<div class="callout green">
+    <strong>Example:</strong> Rate=10/s, Capacity=50 → Allows bursting 50 requests instantly, then sustains 10/s.
+</div>
+
+<h3>Implementation</h3>
+<pre><code>class TokenBucket:
+    def allow(self):
+        now = time.monotonic()
+        # Refill tokens based on elapsed time
+        self.tokens = min(capacity, tokens + elapsed * rate)
+
+        if self.tokens >= 1:
+            self.tokens -= 1
+            return True   # ✅ Allowed
+        else:
+            return False  # ❌ Rate limited</code></pre>
+
+<h2 id="sliding-window">4. Sliding Window Counter</h2>
+<p>Combines two fixed windows with weighting to avoid boundary bursts:</p>
+
+<pre><code>estimated = previous_window_count × overlap_weight + current_window_count
+
+overlap_weight = 1 - (elapsed_in_current_window / window_size)
+
+Example (limit=10, window=60s, 30s into current window):
+  Previous window: 8 requests
+  Current window:  4 requests
+  Weight: 1 - 30/60 = 0.5
+  Estimated: 8 × 0.5 + 4 = 8  →  Under limit, allow!</code></pre>
+
+<h2 id="distributed">5. Distributed Rate Limiting</h2>
+<p>In a multi-server deployment, you need a shared counter:</p>
+
+<div class="diagram">
+<pre><code>  Server A ─┐
+  Server B ─┼──► Redis (INCR + EXPIRE) ──► Shared counter
+  Server C ─┘
+
+  Lua script for atomicity:
+    local count = redis.call('INCR', key)
+    if count == 1 then
+        redis.call('EXPIRE', key, window)
+    end
+    return count</code></pre>
+</div>
+
+<table>
+    <tr><th>Approach</th><th>Consistency</th><th>Latency</th></tr>
+    <tr><td>Local (in-process)</td><td>Per-server only</td><td>~0 ms</td></tr>
+    <tr><td>Redis centralized</td><td>Global</td><td>~1 ms</td></tr>
+    <tr><td>Redis + local cache</td><td>Near-global</td><td>~0 ms (amortized)</td></tr>
+</table>
+
+<h2 id="where">6. Where to Apply</h2>
+<ul>
+    <li><strong>API Gateway</strong> — global rate limiting before requests reach services</li>
+    <li><strong>Application middleware</strong> — per-route or per-user limits</li>
+    <li><strong>Client-side</strong> — client SDKs respect <code>Retry-After</code> headers</li>
+</ul>
+
+<h2 id="response">7. Response Design</h2>
+<pre><code>HTTP/1.1 429 Too Many Requests
+Retry-After: 1
+X-RateLimit-Limit: 10
+X-RateLimit-Remaining: 0
+X-RateLimit-Reset: 1713200000
+
+{
+  "error": "Rate limit exceeded",
+  "retry_after": 1
+}</code></pre>
+
+<h2 id="tradeoffs">8. Trade-offs</h2>
+<table>
+    <tr><th>Decision</th><th>Option A</th><th>Option B</th></tr>
+    <tr><td>Limiting key</td><td>IP address (simple)</td><td>API key / user ID (accurate)</td></tr>
+    <tr><td>Rejection</td><td>Hard reject (429)</td><td>Queue / throttle (add latency)</td></tr>
+    <tr><td>Granularity</td><td>Global limit</td><td>Per-endpoint limits</td></tr>
+    <tr><td>Burst policy</td><td>Allow bursts (token bucket)</td><td>No bursts (leaky bucket)</td></tr>
+</table>
+
+<h2>Try It</h2>
+<p>This site has a real rate limiter active (1 req/s with burst of 3). The demo page lets you fire requests and see 429s in real time:</p>
+<a href="/ratelimiter/app" class="cta">Try the Rate Limiter</a>
+<a href="/" class="cta">← Back to Portfolio</a>
+
+</div>
+</body>
+</html>

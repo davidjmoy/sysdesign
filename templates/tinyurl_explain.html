@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TinyURL — System Design</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f172a;
+            color: #cbd5e1;
+            line-height: 1.7;
+        }
+        a { color: #38bdf8; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+
+        .top-bar {
+            background: #1e293b;
+            border-bottom: 1px solid #334155;
+            padding: 0.75rem 2rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .top-bar a { font-weight: 500; }
+        .top-bar .sep { color: #475569; }
+
+        .container {
+            max-width: 860px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem 4rem;
+        }
+
+        h1 {
+            font-size: 2rem;
+            color: #f1f5f9;
+            margin-bottom: 0.25rem;
+        }
+        .subtitle {
+            color: #64748b;
+            margin-bottom: 2rem;
+            font-size: 0.95rem;
+        }
+
+        h2 {
+            font-size: 1.35rem;
+            color: #e2e8f0;
+            margin-top: 2.5rem;
+            margin-bottom: 0.75rem;
+            padding-bottom: 0.3rem;
+            border-bottom: 1px solid #1e3a5f;
+        }
+        h3 {
+            font-size: 1.05rem;
+            color: #93c5fd;
+            margin-top: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+        p { margin-bottom: 0.75rem; }
+        ul, ol {
+            margin-left: 1.5rem;
+            margin-bottom: 0.75rem;
+        }
+        li { margin-bottom: 0.3rem; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 1rem;
+            font-size: 0.9rem;
+        }
+        th, td {
+            text-align: left;
+            padding: 0.5rem 0.75rem;
+            border: 1px solid #334155;
+        }
+        th {
+            background: #1e293b;
+            color: #93c5fd;
+            font-weight: 600;
+        }
+        td { background: #0f172a; }
+
+        pre {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 1rem 1.25rem;
+            overflow-x: auto;
+            margin-bottom: 1rem;
+            font-size: 0.85rem;
+            line-height: 1.5;
+            color: #e2e8f0;
+        }
+        code {
+            font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace;
+        }
+        p code, li code {
+            background: #1e293b;
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-size: 0.85em;
+            color: #93c5fd;
+        }
+
+        .callout {
+            background: #1e293b;
+            border-left: 4px solid #38bdf8;
+            padding: 0.75rem 1rem;
+            border-radius: 0 8px 8px 0;
+            margin-bottom: 1rem;
+        }
+        .callout.green { border-left-color: #4ade80; }
+        .callout.yellow { border-left-color: #facc15; }
+
+        .badge {
+            display: inline-block;
+            background: #0f172a;
+            color: #38bdf8;
+            padding: 0.15rem 0.5rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            border: 1px solid #1e3a5f;
+            margin-right: 0.3rem;
+        }
+
+        .toc {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 1rem 1.5rem;
+            margin-bottom: 2rem;
+        }
+        .toc h3 { margin-top: 0; color: #e2e8f0; }
+        .toc ol { margin-bottom: 0; }
+        .toc li { margin-bottom: 0.2rem; }
+
+        .diagram {
+            text-align: center;
+            margin: 1.5rem 0;
+        }
+        .diagram pre {
+            display: inline-block;
+            text-align: left;
+        }
+
+        .cta {
+            display: inline-block;
+            background: #1e3a5f;
+            color: #38bdf8;
+            padding: 0.5rem 1.25rem;
+            border-radius: 8px;
+            font-weight: 500;
+            margin-top: 0.5rem;
+            margin-right: 0.5rem;
+            border: 1px solid #2563eb33;
+            transition: background 0.2s;
+        }
+        .cta:hover { background: #1e4a7f; text-decoration: none; }
+    </style>
+</head>
+<body>
+
+<div class="top-bar">
+    <a href="/">← Portfolio</a>
+    <span class="sep">|</span>
+    <a href="/apidocs/#/TinyURL">Swagger UI</a>
+</div>
+
+<div class="container">
+
+<h1>🔗 TinyURL — System Design</h1>
+<p class="subtitle">A deep-dive into designing a URL shortener at scale</p>
+
+<div class="toc">
+    <h3>Contents</h3>
+    <ol>
+        <li><a href="#requirements">Requirements &amp; Scale Estimates</a></li>
+        <li><a href="#api">API Design</a></li>
+        <li><a href="#architecture">High-Level Architecture</a></li>
+        <li><a href="#data-model">Data Model</a></li>
+        <li><a href="#key-generation">Short Code Generation (Deep Dive)</a></li>
+        <li><a href="#components">Detailed Component Design</a></li>
+        <li><a href="#scalability">Scalability &amp; Performance</a></li>
+        <li><a href="#reliability">Reliability &amp; Fault Tolerance</a></li>
+        <li><a href="#extras">Additional Considerations</a></li>
+    </ol>
+</div>
+
+<!-- ───────── 1. Requirements ───────── -->
+<h2 id="requirements">1. Requirements &amp; Scale Estimates</h2>
+
+<h3>Functional Requirements</h3>
+<ul>
+    <li><strong>Shorten</strong> — given a long URL, generate a unique short URL</li>
+    <li><strong>Redirect</strong> — given a short URL, redirect to the original</li>
+    <li><strong>Custom aliases</strong> (optional) — users pick a custom short link</li>
+    <li><strong>Expiration</strong> (optional) — links expire after a configurable TTL</li>
+</ul>
+
+<h3>Non-Functional Requirements</h3>
+<ul>
+    <li><strong>High availability</strong> — reads (redirects) must always work</li>
+    <li><strong>Low latency</strong> — redirect in &lt; 10 ms (p99)</li>
+    <li><strong>Eventual consistency</strong> is acceptable</li>
+    <li><strong>Durability</strong> — a URL mapping must not be lost once created</li>
+</ul>
+
+<h3>Back-of-Envelope Math</h3>
+<table>
+    <tr><th>Metric</th><th>Value</th></tr>
+    <tr><td>New URLs / day</td><td>~100 M</td></tr>
+    <tr><td>Read : Write ratio</td><td>100 : 1 → 10 B redirects / day</td></tr>
+    <tr><td>Writes / sec</td><td>~1,200</td></tr>
+    <tr><td>Reads / sec</td><td>~120,000</td></tr>
+    <tr><td>Storage per record</td><td>~500 B</td></tr>
+    <tr><td>Storage / year</td><td>~18 TB</td></tr>
+    <tr><td>Key space (7-char base62)</td><td>62⁷ ≈ 3.5 trillion</td></tr>
+</table>
+
+<!-- ───────── 2. API ───────── -->
+<h2 id="api">2. API Design</h2>
+<pre><code>POST /api/v1/urls
+  Body: { "long_url": "https://...", "custom_alias": "my-link", "ttl_seconds": 86400 }
+  Response 201: { "short_url": "https://tinyurl.com/aB3kZ9x" }
+
+GET /{short_code}
+  Response 302 → Location: &lt;long_url&gt;
+
+DELETE /api/v1/urls/{short_code}
+  Response 204</code></pre>
+
+<div class="callout">
+    <strong>Rate Limiting:</strong> Per-user/IP limit on creation (e.g., 100 URLs/min) to prevent abuse.
+</div>
+
+<a href="/apidocs/#/TinyURL" class="cta">Try it → Swagger UI</a>
+
+<!-- ───────── 3. Architecture ───────── -->
+<h2 id="architecture">3. High-Level Architecture</h2>
+
+<div class="diagram">
+<pre><code>                    ┌────────────┐
+     Client ──────► │   API GW   │  (rate limit, auth, TLS)
+                    │  / LB      │
+                    └─────┬──────┘
+                          │
+          ┌───────────────┼───────────────┐
+          ▼               ▼               ▼
+    ┌──────────┐   ┌──────────┐   ┌──────────┐
+    │  App Svc  │   │  App Svc  │   │  App Svc  │  (stateless)
+    └─────┬────┘   └─────┬────┘   └─────┬────┘
+          │               │               │
+          ▼               ▼               ▼
+    ┌─────────────────────────────────────────┐
+    │            Cache  (Redis)               │
+    └─────────────────┬───────────────────────┘
+                      │  cache miss
+                      ▼
+    ┌─────────────────────────────────────────┐
+    │         Database  (sharded)             │
+    └─────────────────────────────────────────┘</code></pre>
+</div>
+
+<p><strong>Write path:</strong> Client → API GW → App Service → generate short code → write DB → return</p>
+<p><strong>Read path:</strong> Client → API GW → App Service → check Cache → (miss?) → DB → populate cache → 302 redirect</p>
+
+<!-- ───────── 4. Data Model ───────── -->
+<h2 id="data-model">4. Data Model</h2>
+
+<h3>URL Table</h3>
+<table>
+    <tr><th>Column</th><th>Type</th><th>Notes</th></tr>
+    <tr><td><code>short_code</code></td><td>VARCHAR(7)</td><td>Primary key, indexed</td></tr>
+    <tr><td><code>long_url</code></td><td>TEXT</td><td>Original URL (≤ 2 KB)</td></tr>
+    <tr><td><code>user_id</code></td><td>BIGINT</td><td>Owner (nullable)</td></tr>
+    <tr><td><code>created_at</code></td><td>TIMESTAMP</td><td>Creation time</td></tr>
+    <tr><td><code>expires_at</code></td><td>TIMESTAMP</td><td>NULL = never</td></tr>
+</table>
+
+<h3>Database Choice</h3>
+<ul>
+    <li><strong>SQL (MySQL/Postgres)</strong> — strong consistency, easy to shard by <code>short_code</code></li>
+    <li><strong>NoSQL (DynamoDB/Cassandra)</strong> — better write throughput at scale, natural key-value fit</li>
+</ul>
+<p>Either works; the pure key-value access pattern favors <strong>NoSQL</strong> at extreme scale.</p>
+
+<!-- ───────── 5. Key Generation ───────── -->
+<h2 id="key-generation">5. Short Code Generation — Deep Dive</h2>
+
+<h3>Option A: Hash + Truncate</h3>
+<ol>
+    <li>Hash the long URL: <code>MD5(long_url)</code> → 128-bit hex</li>
+    <li>Take first 7 chars of the base-62 encoding</li>
+    <li>On collision → append user_id or counter, re-hash</li>
+</ol>
+<div class="callout yellow">
+    <strong>Pros:</strong> Deterministic (same URL → same code), simple<br>
+    <strong>Cons:</strong> Collision handling needed, extra DB read
+</div>
+
+<h3>Option B: Pre-generated Key Service ✅ Preferred</h3>
+<ol>
+    <li>Offline worker pre-generates unique 7-char base-62 keys</li>
+    <li>Stores them in a Key DB: <code>unused_keys</code> / <code>used_keys</code></li>
+    <li>App service fetches a batch (e.g., 1,000) into memory</li>
+    <li>On write request → pop a key from the local batch</li>
+</ol>
+<div class="diagram">
+<pre><code>┌─────────────┐    batch of 1000 keys    ┌──────────────┐
+│  App Server  │ ◄────────────────────── │  Key Service  │
+│  (in-memory  │                         │  (Key DB)     │
+│   key pool)  │                         └──────────────┘
+└─────────────┘</code></pre>
+</div>
+<div class="callout green">
+    <strong>Pros:</strong> No collision, no DB read-before-write, fast<br>
+    <strong>Cons:</strong> Some keys wasted on crash (acceptable — key space is huge)
+</div>
+
+<h3>Option C: Auto-Increment ID + Base-62</h3>
+<ol>
+    <li>Use a distributed ID generator (Snowflake / DB auto-increment)</li>
+    <li>Convert ID → base-62 string</li>
+</ol>
+<div class="callout yellow">
+    <strong>Pros:</strong> Simple, no collisions<br>
+    <strong>Cons:</strong> Predictable / sequential URLs (security concern)
+</div>
+
+<!-- ───────── 6. Components ───────── -->
+<h2 id="components">6. Detailed Component Design</h2>
+
+<h3>6.1 Cache Layer (Redis)</h3>
+<ul>
+    <li><strong>Policy:</strong> LRU eviction</li>
+    <li><strong>TTL:</strong> Match URL expiration or default 24 h</li>
+    <li><strong>Size:</strong> Top 20% of URLs serve 80% of traffic → 20% × 100 M × 500 B ≈ <strong>10 GB</strong> (fits one Redis instance)</li>
+    <li><strong>Read path:</strong> <code>GET short_code</code> → cache hit → return. Miss → query DB → write-back to cache.</li>
+</ul>
+
+<h3>6.2 Database Sharding</h3>
+<ul>
+    <li><strong>Shard key:</strong> <code>hash(short_code) % N</code></li>
+    <li>Consistent hashing for easy rebalancing</li>
+    <li>Each shard: primary + replica(s)</li>
+</ul>
+
+<h3>6.3 Redirect Flow</h3>
+<pre><code>GET /{short_code}
+
+1. Validate short_code format (a-zA-Z0-9, len ≤ 7)
+2. Check cache → hit? return 302
+3. Query DB → found?
+     Yes → populate cache, return 302 with Location header
+     No  → return 404
+4. (Async) Log analytics event: { short_code, timestamp, ip, user_agent }</code></pre>
+
+<h3>6.4 Analytics (fire-and-forget)</h3>
+<ul>
+    <li>On each redirect, push event to <strong>Kafka / SQS</strong></li>
+    <li>Consumer writes to analytics store (ClickHouse / BigQuery)</li>
+    <li>Dashboard shows: click count, geo, device, referrer</li>
+</ul>
+
+<!-- ───────── 7. Scalability ───────── -->
+<h2 id="scalability">7. Scalability &amp; Performance</h2>
+
+<table>
+    <tr><th>Layer</th><th>Scaling Strategy</th></tr>
+    <tr><td>API Gateway / LB</td><td>Horizontal — managed (AWS ALB / Nginx)</td></tr>
+    <tr><td>App Servers</td><td>Stateless → auto-scale on CPU / RPS</td></tr>
+    <tr><td>Cache</td><td>Redis Cluster with read replicas</td></tr>
+    <tr><td>Database</td><td>Shard by short_code; read replicas for redirects</td></tr>
+    <tr><td>Key Service</td><td>Replicate Key DB; disjoint batches per app</td></tr>
+    <tr><td>Analytics</td><td>Kafka partitions + consumer groups</td></tr>
+</table>
+
+<h3>Bottleneck Analysis</h3>
+<ul>
+    <li><strong>Writes (1.2 K/s):</strong> Well within a single shard</li>
+    <li><strong>Reads (120 K/s):</strong> Cache absorbs 90%+; DB sees ~12 K/s → 3–4 shards sufficient</li>
+    <li><strong>Hot keys:</strong> Cache handles it; add local in-process cache (Guava/Caffeine) for ultra-hot keys</li>
+</ul>
+
+<!-- ───────── 8. Reliability ───────── -->
+<h2 id="reliability">8. Reliability &amp; Fault Tolerance</h2>
+<ul>
+    <li><strong>DB replication:</strong> Primary-replica per shard; auto-failover</li>
+    <li><strong>Cache failure:</strong> App falls back to DB (higher latency, not downtime)</li>
+    <li><strong>Key Service failure:</strong> Each server holds a local batch; survives minutes</li>
+    <li><strong>Multi-region:</strong> 2+ regions; DNS-based routing (Route 53 / Cloudflare)</li>
+    <li><strong>Backups:</strong> Daily snapshots + WAL/binlog streaming to S3</li>
+</ul>
+
+<!-- ───────── 9. Extras ───────── -->
+<h2 id="extras">9. Additional Considerations</h2>
+
+<h3>Security</h3>
+<ul>
+    <li>Validate &amp; sanitize input URLs (prevent open-redirect, XSS)</li>
+    <li>Malware / phishing scanning (Google Safe Browsing API)</li>
+    <li>Rate limiting per API key / IP</li>
+</ul>
+
+<h3>Expiration &amp; Cleanup</h3>
+<ul>
+    <li><strong>Lazy deletion:</strong> Check <code>expires_at</code> on read; return 404 if expired</li>
+    <li><strong>Background job:</strong> Sweep expired entries nightly → archive / cold storage</li>
+</ul>
+
+<h3>Custom Aliases</h3>
+<ul>
+    <li>User-provided code replaces generated code</li>
+    <li>Uniqueness check in DB before confirming</li>
+    <li>Blocklist for offensive / reserved words</li>
+</ul>
+
+<h3>301 vs 302</h3>
+<table>
+    <tr><th>Code</th><th>Meaning</th><th>Trade-off</th></tr>
+    <tr><td>301</td><td>Permanent redirect</td><td>Browser caches → fewer hits, but less analytics</td></tr>
+    <tr><td>302</td><td>Temporary redirect</td><td>Every request hits server → accurate analytics</td></tr>
+</table>
+<p>Use <strong>302</strong> if analytics matter; <strong>301</strong> if reducing server load matters.</p>
+
+<!-- ───────── CTA ───────── -->
+<h2>Try It</h2>
+<p>This project has a working implementation you can test right now:</p>
+<a href="/apidocs/#/TinyURL" class="cta">Swagger UI — Try the API</a>
+<a href="/" class="cta">← Back to Portfolio</a>
+
+</div>
+</body>
+</html>

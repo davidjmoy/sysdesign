@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consistent Hashing — Try It</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#cbd5e1;min-height:100vh}
+        a{color:#38bdf8;text-decoration:none}a:hover{text-decoration:underline}
+        .top-bar{background:#1e293b;border-bottom:1px solid #334155;padding:.75rem 2rem;display:flex;align-items:center;gap:1rem;position:sticky;top:0;z-index:10}
+        .top-bar .sep{color:#475569}
+        .container{max-width:860px;margin:0 auto;padding:2rem 1.5rem 4rem}
+        h1{font-size:1.8rem;color:#f1f5f9;margin-bottom:.25rem}
+        .subtitle{color:#64748b;margin-bottom:2rem;font-size:.95rem}
+        h2{font-size:1.2rem;color:#e2e8f0;margin-top:2rem;margin-bottom:.75rem}
+
+        .form-row{display:flex;gap:.75rem;margin-bottom:.75rem;align-items:flex-end}
+        .form-row .form-group{flex:1}
+        label{display:block;color:#94a3b8;font-size:.85rem;margin-bottom:.3rem}
+        input[type="text"],input[type="number"]{
+            width:100%;padding:.55rem .75rem;background:#1e293b;border:1px solid #334155;
+            border-radius:8px;color:#e2e8f0;font-size:.9rem;outline:none;transition:border .2s
+        }
+        input:focus{border-color:#38bdf8}
+        button{
+            padding:.55rem 1.25rem;border:none;border-radius:8px;font-size:.9rem;
+            font-weight:600;cursor:pointer;transition:background .2s;white-space:nowrap
+        }
+        .btn-primary{background:#2563eb;color:#fff}.btn-primary:hover{background:#1d4ed8}
+        .btn-danger{background:#991b1b;color:#fca5a5}.btn-danger:hover{background:#7f1d1d}
+        .btn-secondary{background:#334155;color:#cbd5e1}.btn-secondary:hover{background:#475569}
+        .btn-sm{padding:.35rem .75rem;font-size:.8rem}
+
+        .error{color:#f87171;font-size:.85rem;margin-top:.5rem;display:none}
+        .error.show{display:block}
+
+        /* Ring visualization */
+        .ring-section{display:flex;gap:2rem;flex-wrap:wrap;margin-top:1rem}
+        .ring-viz{position:relative;width:280px;height:280px;flex-shrink:0}
+        .ring-viz canvas{width:280px;height:280px}
+        .ring-info{flex:1;min-width:200px}
+
+        .node-list{list-style:none;padding:0;margin:0}
+        .node-list li{
+            display:flex;justify-content:space-between;align-items:center;
+            padding:.5rem .75rem;background:#1e293b;border:1px solid #334155;
+            border-radius:8px;margin-bottom:.4rem
+        }
+        .node-name{font-weight:600;font-size:.9rem}
+        .node-color{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:.5rem;vertical-align:middle}
+
+        /* Distribution bars */
+        .dist-bar-wrap{margin-bottom:.5rem}
+        .dist-label{display:flex;justify-content:space-between;font-size:.8rem;margin-bottom:.2rem}
+        .dist-label .name{color:#e2e8f0;font-weight:600}
+        .dist-label .pct{color:#94a3b8}
+        .dist-bar{height:20px;background:#1e293b;border-radius:10px;overflow:hidden;border:1px solid #334155}
+        .dist-fill{height:100%;border-radius:10px;transition:width .4s}
+
+        /* Lookup result */
+        .lookup-result{
+            background:#1e293b;border:1px solid #334155;border-radius:10px;
+            padding:.75rem 1rem;margin-bottom:.4rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem
+        }
+        .lookup-result .key-name{color:#e2e8f0;font-weight:600;font-size:.9rem}
+        .lookup-result .node-assign{color:#38bdf8;font-weight:600;font-size:.9rem}
+        .lookup-result .replicas{color:#64748b;font-size:.8rem;width:100%}
+
+        .status-bar{
+            background:#1e293b;border:1px solid #334155;border-radius:8px;
+            padding:.75rem 1rem;margin-bottom:1rem;display:flex;gap:1.5rem;font-size:.85rem
+        }
+        .status-bar .stat-label{color:#64748b}
+        .status-bar .stat-val{color:#e2e8f0;font-weight:600;margin-left:.3rem}
+        .empty{color:#475569;text-align:center;padding:1.5rem;font-size:.9rem}
+    </style>
+</head>
+<body>
+
+<div class="top-bar">
+    <a href="/">← Portfolio</a>
+    <span class="sep">|</span>
+    <a href="/chashing/explain">System Design</a>
+    <span class="sep">|</span>
+    <a href="/apidocs/#/Consistent%20Hashing">Swagger</a>
+</div>
+
+<div class="container">
+    <h1>🔵 Consistent Hashing</h1>
+    <p class="subtitle">Add nodes, look up keys, and see how data distributes across the ring</p>
+
+    <!-- Status -->
+    <div class="status-bar">
+        <div><span class="stat-label">Nodes:</span><span class="stat-val" id="stat-nodes">0</span></div>
+        <div><span class="stat-label">vnodes/node:</span><span class="stat-val" id="stat-vnodes">150</span></div>
+        <div><span class="stat-label">Ring positions:</span><span class="stat-val" id="stat-positions">0</span></div>
+    </div>
+
+    <!-- Add Node -->
+    <h2>Manage Servers</h2>
+    <div class="form-row">
+        <button class="btn-primary" onclick="addServer()">+ Add Server</button>
+        <button class="btn-danger btn-sm" onclick="resetRing()">Reset Ring</button>
+    </div>
+    <div id="node-error" class="error"></div>
+
+    <!-- Ring + Nodes -->
+    <div class="ring-section">
+        <div class="ring-viz">
+            <canvas id="ring-canvas" width="560" height="560"></canvas>
+        </div>
+        <div class="ring-info">
+            <h2 style="margin-top:0">Nodes</h2>
+            <ul class="node-list" id="node-list">
+                <li class="empty">No nodes added</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Key Lookup -->
+    <h2>Lookup Keys</h2>
+    <div class="form-row">
+        <div class="form-group" style="max-width:100px">
+            <label for="replicas">Replicas</label>
+            <input type="number" id="replicas" value="1" min="1" max="10">
+        </div>
+        <button class="btn-primary" onclick="generateKeys(1)">1 Random Key</button>
+        <button class="btn-secondary" onclick="generateKeys(5)">5 Keys</button>
+        <button class="btn-secondary" onclick="generateKeys(10)">10 Keys</button>
+    </div>
+    <div id="lookup-error" class="error"></div>
+    <div id="lookup-results"></div>
+
+    <!-- Distribution -->
+    <h2>Request Distribution</h2>
+    <p style="color:#64748b;font-size:.85rem;margin-bottom:.5rem">Simulate requests to see how evenly they spread across servers</p>
+    <div class="form-row">
+        <button class="btn-primary" onclick="simulateRequests(100)">100 Requests</button>
+        <button class="btn-secondary" onclick="simulateRequests(1000)">1,000</button>
+        <button class="btn-secondary" onclick="simulateRequests(10000)">10,000</button>
+        <button class="btn-danger btn-sm" onclick="clearDistribution()">Clear</button>
+    </div>
+    <div id="dist-stats" style="color:#64748b;font-size:.8rem;margin-bottom:.5rem"></div>
+    <div id="distribution">
+        <div class="empty">Add servers, then simulate requests to see the distribution</div>
+    </div>
+</div>
+
+<script>
+const API = '/chashing/api/ring';
+const COLORS = ['#38bdf8','#818cf8','#4ade80','#facc15','#f87171','#fb923c','#a78bfa','#22d3ee','#e879f9','#34d399'];
+let nodeColors = {};
+let colorIdx = 0;
+
+function getColor(node) {
+    if (!nodeColors[node]) { nodeColors[node] = COLORS[colorIdx % COLORS.length]; colorIdx++; }
+    return nodeColors[node];
+}
+
+// ── Generators ─────────────────────────────────────────
+let serverCounter = 0;
+
+async function addServer() {
+    serverCounter++;
+    const name = `server-${serverCounter}`;
+    const errEl = document.getElementById('node-error');
+    errEl.classList.remove('show');
+    const resp = await fetch(`${API}/nodes`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ node: name })
+    });
+    if (!resp.ok) {
+        const data = await resp.json();
+        showError(errEl, data.error || 'Failed');
+        return;
+    }
+    await refresh();
+}
+
+const KEY_TYPES = ['user','session','order','product','cart','post','comment','image','video','message'];
+
+async function generateKeys(count) {
+    const reps = parseInt(document.getElementById('replicas').value) || 1;
+    const errEl = document.getElementById('lookup-error');
+    const resEl = document.getElementById('lookup-results');
+    errEl.classList.remove('show');
+
+    if (!serverCounter) { showError(errEl, 'Add at least one server first'); return; }
+
+    const results = [];
+    for (let i = 0; i < count; i++) {
+        const type = KEY_TYPES[Math.floor(Math.random() * KEY_TYPES.length)];
+        const id = Math.floor(Math.random() * 100000);
+        const key = `${type}:${id}`;
+        const resp = await fetch(`${API}/lookup/${encodeURIComponent(key)}?replicas=${reps}`);
+        if (!resp.ok) { showError(errEl, 'Lookup failed'); return; }
+        const data = await resp.json();
+        results.push(data);
+        // Track for distribution
+        const node = data.primary || data.node;
+        requestCounts[node] = (requestCounts[node] || 0) + 1;
+        totalRequests++;
+    }
+
+    resEl.innerHTML = results.map(d => {
+        const node = d.primary || d.node;
+        const color = getColor(node);
+        let replicaHtml = '';
+        if (d.replicas && d.replicas.length > 1) {
+            replicaHtml = `<div class="replicas">Replicas: ${d.replicas.map(r => `<span style="color:${getColor(r)}">${esc(r)}</span>`).join(' → ')}</div>`;
+        }
+        return `<div class="lookup-result">
+            <span class="key-name">${esc(d.key)}</span>
+            <span class="node-assign" style="color:${color}">→ ${esc(node)}</span>
+            ${replicaHtml}
+        </div>`;
+    }).join('');
+    renderDistribution();
+}
+
+// ── API calls ──────────────────────────────────────────
+async function removeNode(name) {
+    await fetch(`${API}/nodes/${encodeURIComponent(name)}`, { method: 'DELETE' });
+    delete nodeColors[name];
+    await refresh();
+}
+
+async function resetRing() {
+    await fetch(`${API}/reset`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    nodeColors = {}; colorIdx = 0; serverCounter = 0;
+    document.getElementById('lookup-results').innerHTML = '';
+    clearDistribution();
+    await refresh();
+}
+
+async function lookupKey() {}
+
+// ── Request Distribution Tracker ─────────────────────
+let requestCounts = {};
+let totalRequests = 0;
+
+async function simulateRequests(count) {
+    if (!serverCounter) { return; }
+    const resp = await fetch(`${API}/distribution?sample_size=${count}`);
+    if (!resp.ok) return;
+    const data = await resp.json();
+    for (const [node, info] of Object.entries(data.distribution)) {
+        requestCounts[node] = (requestCounts[node] || 0) + info.keys;
+    }
+    totalRequests += count;
+    renderDistribution();
+}
+
+function clearDistribution() {
+    requestCounts = {};
+    totalRequests = 0;
+    document.getElementById('distribution').innerHTML = '<div class="empty">Add servers, then simulate requests to see the distribution</div>';
+    document.getElementById('dist-stats').innerHTML = '';
+}
+
+function renderDistribution() {
+    const el = document.getElementById('distribution');
+    const statsEl = document.getElementById('dist-stats');
+    const nodes = Object.keys(requestCounts).sort();
+    if (!nodes.length || !totalRequests) {
+        el.innerHTML = '<div class="empty">No data yet</div>';
+        statsEl.innerHTML = '';
+        return;
+    }
+
+    const idealPct = 100 / nodes.length;
+    const percents = nodes.map(n => (requestCounts[n] / totalRequests) * 100);
+    const maxPct = Math.max(...percents);
+    const stdDev = Math.sqrt(percents.reduce((s, p) => s + (p - idealPct) ** 2, 0) / percents.length);
+
+    el.innerHTML = nodes.map((n, i) => {
+        const count = requestCounts[n];
+        const pct = percents[i];
+        const color = getColor(n);
+        const barWidth = (pct / maxPct) * 100;
+        const diff = pct - idealPct;
+        const diffStr = diff >= 0 ? `+${diff.toFixed(1)}` : diff.toFixed(1);
+        const diffColor = Math.abs(diff) < 2 ? '#4ade80' : Math.abs(diff) < 5 ? '#facc15' : '#f87171';
+        return `<div class="dist-bar-wrap">
+            <div class="dist-label">
+                <span class="name"><span class="node-color" style="background:${color}"></span>${esc(n)}</span>
+                <span class="pct">${pct.toFixed(1)}% &middot; ${count.toLocaleString()} reqs <span style="color:${diffColor}">(${diffStr}%)</span></span>
+            </div>
+            <div class="dist-bar"><div class="dist-fill" style="width:${barWidth}%;background:${color}"></div></div>
+        </div>`;
+    }).join('');
+
+    statsEl.innerHTML = `Total: <strong>${totalRequests.toLocaleString()}</strong> requests &middot; Ideal: <strong>${idealPct.toFixed(1)}%</strong> per server &middot; Std Dev: <strong style="color:${stdDev < 2 ? '#4ade80' : stdDev < 5 ? '#facc15' : '#f87171'}">${stdDev.toFixed(2)}%</strong>`;
+}
+
+async function loadDistribution() { renderDistribution(); }
+
+async function loadStatus() {
+    const resp = await fetch(API);
+    const data = await resp.json();
+    document.getElementById('stat-nodes').textContent = data.node_count;
+    document.getElementById('stat-vnodes').textContent = data.vnodes_per_node;
+    document.getElementById('stat-positions').textContent = data.total_ring_positions;
+
+    // Sync serverCounter with existing server-N nodes
+    let maxN = 0;
+    data.nodes.forEach(n => {
+        const m = n.match(/^server-(\d+)$/);
+        if (m) maxN = Math.max(maxN, parseInt(m[1]));
+    });
+    if (maxN > serverCounter) serverCounter = maxN;
+
+    renderNodeList(data.nodes);
+    drawRing(data.nodes);
+    return data;
+}
+
+function renderNodeList(nodes) {
+    const el = document.getElementById('node-list');
+    if (!nodes.length) { el.innerHTML = '<li class="empty">No nodes added</li>'; return; }
+    el.innerHTML = nodes.map(n => `<li>
+        <span class="node-name"><span class="node-color" style="background:${getColor(n)}"></span>${esc(n)}</span>
+        <button class="btn-danger btn-sm" onclick="removeNode('${esc(n)}')">Remove</button>
+    </li>`).join('');
+}
+
+// ── Ring canvas ────────────────────────────────────────
+function drawRing(nodes) {
+    const canvas = document.getElementById('ring-canvas');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    const cx = W / 2, cy = H / 2, r = W / 2 - 40;
+
+    ctx.clearRect(0, 0, W, H);
+
+    // Draw ring circle
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    if (!nodes.length) {
+        ctx.fillStyle = '#475569';
+        ctx.font = '16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Empty Ring', cx, cy);
+        return;
+    }
+
+    // Draw node markers (simplified: evenly spaced for visualization)
+    // In reality they'd be at hash positions, but we show a conceptual view
+    const total = nodes.length;
+    nodes.forEach((node, i) => {
+        const angle = (i / total) * Math.PI * 2 - Math.PI / 2;
+        const nx = cx + r * Math.cos(angle);
+        const ny = cy + r * Math.sin(angle);
+        const color = getColor(node);
+
+        // Arc for this node's ownership
+        const startAngle = ((i - 0.5) / total) * Math.PI * 2 - Math.PI / 2;
+        const endAngle = ((i + 0.5) / total) * Math.PI * 2 - Math.PI / 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, startAngle, endAngle);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 6;
+        ctx.stroke();
+
+        // Node dot
+        ctx.beginPath();
+        ctx.arc(nx, ny, 10, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Label
+        const lx = cx + (r + 25) * Math.cos(angle);
+        const ly = cy + (r + 25) * Math.sin(angle);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'bold 13px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(node, lx, ly);
+    });
+
+    // Center label
+    ctx.fillStyle = '#64748b';
+    ctx.font = '13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${total} nodes`, cx, cy - 8);
+    ctx.fillText('hash ring', cx, cy + 10);
+}
+
+// ── Helpers ────────────────────────────────────────────
+async function refresh() {
+    await loadStatus();
+    await loadDistribution();
+}
+
+function showError(el, msg) { el.textContent = msg; el.classList.add('show'); }
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+// Initial load
+refresh();
+</script>
+</body>
+</html>

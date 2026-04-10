@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consistent Hashing — System Design</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f172a;
+            color: #cbd5e1;
+            line-height: 1.7;
+        }
+        a { color: #38bdf8; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        .top-bar {
+            background: #1e293b;
+            border-bottom: 1px solid #334155;
+            padding: 0.75rem 2rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .top-bar .sep { color: #475569; }
+        .container {
+            max-width: 860px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem 4rem;
+        }
+        h1 { font-size: 2rem; color: #f1f5f9; margin-bottom: 0.25rem; }
+        .subtitle { color: #64748b; margin-bottom: 2rem; font-size: 0.95rem; }
+        h2 {
+            font-size: 1.35rem; color: #e2e8f0;
+            margin-top: 2.5rem; margin-bottom: 0.75rem;
+            padding-bottom: 0.3rem; border-bottom: 1px solid #1e3a5f;
+        }
+        h3 { font-size: 1.05rem; color: #93c5fd; margin-top: 1.5rem; margin-bottom: 0.5rem; }
+        p { margin-bottom: 0.75rem; }
+        ul, ol { margin-left: 1.5rem; margin-bottom: 0.75rem; }
+        li { margin-bottom: 0.3rem; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 1rem; font-size: 0.9rem; }
+        th, td { text-align: left; padding: 0.5rem 0.75rem; border: 1px solid #334155; }
+        th { background: #1e293b; color: #93c5fd; font-weight: 600; }
+        td { background: #0f172a; }
+        pre {
+            background: #1e293b; border: 1px solid #334155; border-radius: 8px;
+            padding: 1rem 1.25rem; overflow-x: auto; margin-bottom: 1rem;
+            font-size: 0.85rem; line-height: 1.5; color: #e2e8f0;
+        }
+        code { font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace; }
+        p code, li code {
+            background: #1e293b; padding: 0.15rem 0.4rem;
+            border-radius: 4px; font-size: 0.85em; color: #93c5fd;
+        }
+        .callout {
+            background: #1e293b; border-left: 4px solid #38bdf8;
+            padding: 0.75rem 1rem; border-radius: 0 8px 8px 0; margin-bottom: 1rem;
+        }
+        .callout.green { border-left-color: #4ade80; }
+        .callout.yellow { border-left-color: #facc15; }
+        .callout.red { border-left-color: #f87171; }
+        .toc {
+            background: #1e293b; border: 1px solid #334155;
+            border-radius: 8px; padding: 1rem 1.5rem; margin-bottom: 2rem;
+        }
+        .toc h3 { margin-top: 0; color: #e2e8f0; }
+        .toc ol { margin-bottom: 0; }
+        .diagram { text-align: center; margin: 1.5rem 0; }
+        .diagram pre { display: inline-block; text-align: left; }
+        .cta {
+            display: inline-block; background: #1e3a5f; color: #38bdf8;
+            padding: 0.5rem 1.25rem; border-radius: 8px; font-weight: 500;
+            margin-top: 0.5rem; margin-right: 0.5rem;
+            border: 1px solid #2563eb33; transition: background 0.2s;
+        }
+        .cta:hover { background: #1e4a7f; text-decoration: none; }
+    </style>
+</head>
+<body>
+
+<div class="top-bar">
+    <a href="/">← Portfolio</a>
+    <span class="sep">|</span>
+    <a href="/apidocs/#/Consistent%20Hashing">Swagger UI</a>
+</div>
+
+<div class="container">
+
+<h1>🔵 Consistent Hashing — System Design</h1>
+<p class="subtitle">How distributed systems assign data to nodes with minimal disruption</p>
+
+<div class="toc">
+    <h3>Contents</h3>
+    <ol>
+        <li><a href="#problem">The Problem</a></li>
+        <li><a href="#naive">Why Naive Hashing Fails</a></li>
+        <li><a href="#how">How Consistent Hashing Works</a></li>
+        <li><a href="#vnodes">Virtual Nodes</a></li>
+        <li><a href="#operations">Add / Remove Node</a></li>
+        <li><a href="#replication">Replication</a></li>
+        <li><a href="#real-world">Real-World Usage</a></li>
+        <li><a href="#tradeoffs">Trade-offs &amp; Alternatives</a></li>
+    </ol>
+</div>
+
+<!-- ───────── 1. The Problem ───────── -->
+<h2 id="problem">1. The Problem</h2>
+<p>In a distributed system you need to decide <strong>which server stores a given piece of data</strong>. This is called <em>data partitioning</em> or <em>sharding</em>. The requirements are:</p>
+<ul>
+    <li><strong>Uniform distribution</strong> — spread keys evenly across all nodes</li>
+    <li><strong>Minimal disruption</strong> — when a node joins or leaves, move as few keys as possible</li>
+    <li><strong>Deterministic</strong> — any client can independently compute the correct node</li>
+</ul>
+
+<!-- ───────── 2. Naive Hashing ───────── -->
+<h2 id="naive">2. Why Naive Hashing Fails</h2>
+<pre><code>node = hash(key) % N     # N = number of servers</code></pre>
+<p>Simple modulo works when <code>N</code> is fixed. But when a node is added or removed:</p>
+
+<div class="callout red">
+    <strong>Problem:</strong> Changing N remaps <strong>almost every key</strong>.<br>
+    Example: With 4 nodes → 5 nodes, roughly 80% of keys get reassigned. This causes a <em>thundering herd</em> of cache misses or data migrations.
+</div>
+
+<table>
+    <tr><th>Nodes</th><th>Keys remapped</th></tr>
+    <tr><td>4 → 5</td><td>~80%</td></tr>
+    <tr><td>10 → 11</td><td>~91%</td></tr>
+    <tr><td>100 → 101</td><td>~99%</td></tr>
+</table>
+
+<!-- ───────── 3. How It Works ───────── -->
+<h2 id="how">3. How Consistent Hashing Works</h2>
+
+<h3>The Hash Ring</h3>
+<p>Imagine a circle (ring) of hash values from <code>0</code> to <code>2³²-1</code>:</p>
+
+<div class="diagram">
+<pre><code>            0
+           / \
+         /     \
+       S1       S3
+       |         |
+       |         |
+       S2       S4
+         \     /
+           \ /
+          2³²-1
+
+  Keys walk clockwise → first node they hit owns them</code></pre>
+</div>
+
+<ol>
+    <li><strong>Hash each node</strong> to a position on the ring</li>
+    <li><strong>Hash each key</strong> to a position on the ring</li>
+    <li><strong>Walk clockwise</strong> from the key's position — the first node you encounter <em>owns</em> that key</li>
+</ol>
+
+<div class="callout green">
+    <strong>Key insight:</strong> When a node is added or removed, only the keys between it and the next node (counter-clockwise) are affected — <strong>on average just K/N keys</strong> (K = total keys, N = total nodes).
+</div>
+
+<!-- ───────── 4. Virtual Nodes ───────── -->
+<h2 id="vnodes">4. Virtual Nodes (vnodes)</h2>
+
+<p>With only a few physical nodes, the ring can be unbalanced — one node might own a huge arc while another owns a tiny one.</p>
+
+<h3>Solution: Virtual Nodes</h3>
+<p>Each physical node gets <strong>multiple positions</strong> on the ring (e.g., 100–200 vnodes each):</p>
+
+<pre><code>server-1 → hash("server-1#vn0"), hash("server-1#vn1"), ..., hash("server-1#vn149")
+server-2 → hash("server-2#vn0"), hash("server-2#vn1"), ..., hash("server-2#vn149")</code></pre>
+
+<div class="diagram">
+<pre><code>      Before (3 nodes, no vnodes)       After (3 nodes, 150 vnodes each)
+     ┌──────────────────────┐          ┌──────────────────────┐
+     │ S1: 45% of keys      │          │ S1: 33.2% of keys    │
+     │ S2: 15% of keys      │          │ S2: 33.5% of keys    │
+     │ S3: 40% of keys      │          │ S3: 33.3% of keys    │
+     └──────────────────────┘          └──────────────────────┘
+           ❌ Uneven                        ✅ Balanced</code></pre>
+</div>
+
+<table>
+    <tr><th>vnodes / node</th><th>Std deviation of load</th></tr>
+    <tr><td>1</td><td>Very high (~50%+)</td></tr>
+    <tr><td>50</td><td>~10%</td></tr>
+    <tr><td>150</td><td>~5%</td></tr>
+    <tr><td>500</td><td>~2%</td></tr>
+</table>
+
+<p>Trade-off: more vnodes = better balance, but more memory for the ring metadata.</p>
+
+<!-- ───────── 5. Add / Remove ───────── -->
+<h2 id="operations">5. Adding &amp; Removing Nodes</h2>
+
+<h3>Adding a Node</h3>
+<ol>
+    <li>Hash the new node's vnodes onto the ring</li>
+    <li>For each vnode position, the keys between it and the previous position (counter-clockwise) that <em>were</em> owned by the next clockwise node now transfer to the new node</li>
+    <li>Only ~<code>K / N</code> keys move (minimal disruption)</li>
+</ol>
+
+<h3>Removing a Node</h3>
+<ol>
+    <li>Remove the node's vnodes from the ring</li>
+    <li>Keys that belonged to the removed node now fall through to the <em>next</em> clockwise node</li>
+    <li>Again, only ~<code>K / N</code> keys are affected</li>
+</ol>
+
+<div class="callout">
+    <strong>Comparison:</strong> Modulo hashing remaps ~<code>K × (N-1)/N</code> keys on removal. Consistent hashing remaps ~<code>K / N</code>.
+</div>
+
+<!-- ───────── 6. Replication ───────── -->
+<h2 id="replication">6. Replication</h2>
+<p>To replicate data across multiple nodes, walk clockwise from the key's position and pick the next <strong>N distinct physical nodes</strong>:</p>
+
+<pre><code>key "user:1234" → walk clockwise
+  → node-A (primary)
+  → node-B (replica 1)
+  → node-C (replica 2)
+
+Skip vnodes belonging to the same physical node.</code></pre>
+
+<p>This is exactly how <strong>Amazon DynamoDB</strong> and <strong>Apache Cassandra</strong> assign replicas.</p>
+
+<!-- ───────── 7. Real-World ───────── -->
+<h2 id="real-world">7. Real-World Usage</h2>
+
+<table>
+    <tr><th>System</th><th>How it uses consistent hashing</th></tr>
+    <tr><td>Amazon DynamoDB</td><td>Partition data across storage nodes</td></tr>
+    <tr><td>Apache Cassandra</td><td>Token ring for row distribution</td></tr>
+    <tr><td>Memcached (clients)</td><td>Route keys to cache servers</td></tr>
+    <tr><td>Akamai CDN</td><td>Map URLs to edge servers</td></tr>
+    <tr><td>Discord</td><td>Route messages to the right guild server</td></tr>
+    <tr><td>Load Balancers</td><td>Sticky sessions with minimal disruption</td></tr>
+</table>
+
+<!-- ───────── 8. Trade-offs ───────── -->
+<h2 id="tradeoffs">8. Trade-offs &amp; Alternatives</h2>
+
+<table>
+    <tr><th>Approach</th><th>Pros</th><th>Cons</th></tr>
+    <tr>
+        <td>Consistent Hashing</td>
+        <td>Minimal remapping, simple, battle-tested</td>
+        <td>Can still be slightly uneven; ring metadata in memory</td>
+    </tr>
+    <tr>
+        <td>Rendezvous (HRW) Hashing</td>
+        <td>No ring needed, perfectly uniform</td>
+        <td>O(N) per lookup (hash against every node)</td>
+    </tr>
+    <tr>
+        <td>Jump Consistent Hashing</td>
+        <td>O(ln N) lookup, zero memory</td>
+        <td>Only supports sequential node IDs (no named nodes)</td>
+    </tr>
+</table>
+
+<!-- ───────── CTA ───────── -->
+<h2>Try It</h2>
+<p>This project includes an interactive API — add nodes, look up keys, and see the distribution live:</p>
+<a href="/apidocs/#/Consistent%20Hashing" class="cta">Swagger UI — Try the API</a>
+<a href="/" class="cta">← Back to Portfolio</a>
+
+</div>
+</body>
+</html>

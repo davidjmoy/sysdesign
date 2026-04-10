@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Design Portfolio</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            min-height: 100vh;
+        }
+        .header {
+            text-align: center;
+            padding: 3rem 1rem 1rem;
+        }
+        .header h1 {
+            font-size: 2.5rem;
+            background: linear-gradient(135deg, #38bdf8, #818cf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+        .header p {
+            color: #94a3b8;
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 1.5rem;
+            padding: 2rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 1.5rem;
+            transition: transform 0.2s, border-color 0.2s;
+            display: flex;
+            flex-direction: column;
+        }
+        .card:hover {
+            transform: translateY(-4px);
+            border-color: #38bdf8;
+        }
+        .card .icon {
+            font-size: 2rem;
+            margin-bottom: 0.75rem;
+        }
+        .card h2 {
+            font-size: 1.25rem;
+            color: #f1f5f9;
+            margin-bottom: 0.5rem;
+        }
+        .card p {
+            color: #94a3b8;
+            font-size: 0.9rem;
+            line-height: 1.5;
+            flex: 1;
+        }
+        .card .tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            margin-top: 1rem;
+        }
+        .card .tag {
+            background: #0f172a;
+            color: #38bdf8;
+            padding: 0.2rem 0.6rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            border: 1px solid #1e3a5f;
+        }
+        .card .links {
+            margin-top: 1rem;
+            display: flex;
+            gap: 0.75rem;
+        }
+        .card .links a {
+            color: #38bdf8;
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+        .card .links a:hover { text-decoration: underline; }
+        .card.coming-soon {
+            opacity: 0.5;
+            pointer-events: none;
+        }
+        .card.coming-soon::after {
+            content: "Coming Soon";
+            display: inline-block;
+            background: #334155;
+            color: #94a3b8;
+            padding: 0.2rem 0.8rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            margin-top: 1rem;
+            align-self: flex-start;
+        }
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: #475569;
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>System Design Portfolio</h1>
+        <p>Hands-on implementations of classic system design problems — built to learn, demo, and discuss.</p>
+    </div>
+
+    <div class="grid">
+        <!-- TinyURL — live -->
+        <div class="card">
+            <div class="icon">🔗</div>
+            <h2>TinyURL</h2>
+            <p>URL shortener with base62 encoding, LRU caching, click analytics, and custom aliases. Demonstrates key generation strategies, caching layers, and database sharding concepts.</p>
+            <div class="tags">
+                <span class="tag">Flask</span>
+                <span class="tag">SQLite</span>
+                <span class="tag">LRU Cache</span>
+                <span class="tag">Base62</span>
+            </div>
+            <div class="links">
+                <a href="/tinyurl/app">Try It</a>
+                <a href="/tinyurl/explain">System Design</a>
+                <a href="/apidocs/#/TinyURL">Swagger UI</a>
+            </div>
+        </div>
+
+        <!-- Chat — live -->
+        <div class="card">
+            <div class="icon">💬</div>
+            <h2>Chat System</h2>
+            <p>Real-time multi-room chat with presence tracking, message polling, and room management. Open in multiple tabs to chat between users.</p>
+            <div class="tags">
+                <span class="tag">Rooms</span>
+                <span class="tag">Presence</span>
+                <span class="tag">Polling</span>
+                <span class="tag">Fan-out</span>
+            </div>
+            <div class="links">
+                <a href="/chat/app">Try It</a>
+                <a href="/chat/explain">System Design</a>
+                <a href="/apidocs/#/Chat">Swagger UI</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="icon">⚖️</div>
+            <h2>Load Balancer</h2>
+            <p>Simulate traffic across backend servers with 6 algorithms: Round Robin, Weighted RR, Least Connections, Random, IP Hash, and Least Response Time.</p>
+            <div class="tags">
+                <span class="tag">Round Robin</span>
+                <span class="tag">Least Conn</span>
+                <span class="tag">IP Hash</span>
+                <span class="tag">Health Checks</span>
+            </div>
+            <div class="links">
+                <a href="/loadbalancer/app">Try It</a>
+                <a href="/loadbalancer/explain">System Design</a>
+                <a href="/apidocs/#/Load%20Balancer">Swagger UI</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="icon">⚡</div>
+            <h2>Caching</h2>
+            <p>Compare LRU, LFU, FIFO, Random, and TTL eviction policies side by side with a simulated slow database and different access patterns.</p>
+            <div class="tags">
+                <span class="tag">LRU</span>
+                <span class="tag">LFU</span>
+                <span class="tag">TTL</span>
+                <span class="tag">Eviction</span>
+            </div>
+            <div class="links">
+                <a href="/caching/app">Try It</a>
+                <a href="/caching/explain">System Design</a>
+                <a href="/apidocs/#/Caching">Swagger UI</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="icon">🚦</div>
+            <h2>Rate Limiter</h2>
+            <p>Token bucket rate limiter applied globally across the site (1 req/s burst 3). Interactive demo lets you fire requests and watch 429s in real time.</p>
+            <div class="tags">
+                <span class="tag">Token Bucket</span>
+                <span class="tag">Sliding Window</span>
+                <span class="tag">Middleware</span>
+            </div>
+            <div class="links">
+                <a href="/ratelimiter/app">Try It</a>
+                <a href="/ratelimiter/explain">System Design</a>
+                <a href="/apidocs/#/Rate%20Limiter">Swagger UI</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="icon">🔵</div>
+            <h2>Consistent Hashing</h2>
+            <p>Interactive hash ring with virtual nodes, key lookup, replication, and live distribution analysis. Demonstrates how distributed systems partition data with minimal disruption.</p>
+            <div class="tags">
+                <span class="tag">Hash Ring</span>
+                <span class="tag">Virtual Nodes</span>
+                <span class="tag">Replication</span>
+                <span class="tag">Sharding</span>
+            </div>
+            <div class="links">
+                <a href="/chashing/app">Try It</a>
+                <a href="/chashing/explain">System Design</a>
+                <a href="/apidocs/#/Consistent%20Hashing">Swagger UI</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="icon">📨</div>
+            <h2>Task Queue</h2>
+            <p>Message queue with priority scheduling, worker pool, retries, and real-time processing visualization. Demonstrates async job processing patterns.</p>
+            <div class="tags">
+                <span class="tag">Message Queue</span>
+                <span class="tag">Workers</span>
+                <span class="tag">Priority</span>
+                <span class="tag">Retry</span>
+            </div>
+            <div class="links">
+                <a href="/taskqueue/app">Try It</a>
+                <a href="/taskqueue/explain">System Design</a>
+                <a href="/apidocs/#/Task%20Queue">Swagger UI</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="icon">🔔</div>
+            <h2>Notifications</h2>
+            <p>Real-time push notifications using Server-Sent Events (SSE). Multiple channels, priority levels, toast popups, and live feed with fan-out delivery.</p>
+            <div class="tags">
+                <span class="tag">SSE</span>
+                <span class="tag">Pub/Sub</span>
+                <span class="tag">Fan-out</span>
+                <span class="tag">Real-time</span>
+            </div>
+            <div class="links">
+                <a href="/notifications/app">Try It</a>
+                <a href="/notifications/explain">System Design</a>
+                <a href="/apidocs/#/Notifications">Swagger UI</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="icon">🏗️</div>
+            <h2>Azure Well-Architected Review</h2>
+            <p>Interactive review tool based on the Azure Well-Architected Framework. Assess workloads across 5 pillars with weighted scoring, radar charts, and prioritized recommendations.</p>
+            <div class="tags">
+                <span class="tag">Reliability</span>
+                <span class="tag">Security</span>
+                <span class="tag">Cost</span>
+                <span class="tag">Ops Excellence</span>
+                <span class="tag">Performance</span>
+            </div>
+            <div class="links">
+                <a href="/wellarchitected/app">Try It</a>
+                <a href="/wellarchitected/explain">Framework Guide</a>
+                <a href="/apidocs/#/Well-Architected">Swagger UI</a>
+            </div>
+        </div>
+    </div>
+
+    <footer>System Design Portfolio &mdash; built for learning and interviews</footer>
+</body>
+</html>

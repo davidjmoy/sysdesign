@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Load Balancer — System Design</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#cbd5e1;line-height:1.7}a{color:#38bdf8;text-decoration:none}a:hover{text-decoration:underline}.top-bar{background:#1e293b;border-bottom:1px solid #334155;padding:.75rem 2rem;display:flex;align-items:center;gap:1rem;position:sticky;top:0;z-index:10}.top-bar .sep{color:#475569}.container{max-width:860px;margin:0 auto;padding:2rem 1.5rem 4rem}h1{font-size:2rem;color:#f1f5f9;margin-bottom:.25rem}.subtitle{color:#64748b;margin-bottom:2rem;font-size:.95rem}h2{font-size:1.35rem;color:#e2e8f0;margin-top:2.5rem;margin-bottom:.75rem;padding-bottom:.3rem;border-bottom:1px solid #1e3a5f}h3{font-size:1.05rem;color:#93c5fd;margin-top:1.5rem;margin-bottom:.5rem}p{margin-bottom:.75rem}ul,ol{margin-left:1.5rem;margin-bottom:.75rem}li{margin-bottom:.3rem}table{width:100%;border-collapse:collapse;margin-bottom:1rem;font-size:.9rem}th,td{text-align:left;padding:.5rem .75rem;border:1px solid #334155}th{background:#1e293b;color:#93c5fd;font-weight:600}td{background:#0f172a}pre{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:1rem 1.25rem;overflow-x:auto;margin-bottom:1rem;font-size:.85rem;line-height:1.5;color:#e2e8f0}code{font-family:'Cascadia Code','Fira Code',Consolas,monospace}p code,li code{background:#1e293b;padding:.15rem .4rem;border-radius:4px;font-size:.85em;color:#93c5fd}.callout{background:#1e293b;border-left:4px solid #38bdf8;padding:.75rem 1rem;border-radius:0 8px 8px 0;margin-bottom:1rem}.callout.green{border-left-color:#4ade80}.callout.yellow{border-left-color:#facc15}.toc{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:1rem 1.5rem;margin-bottom:2rem}.toc h3{margin-top:0;color:#e2e8f0}.toc ol{margin-bottom:0}.diagram{text-align:center;margin:1.5rem 0}.diagram pre{display:inline-block;text-align:left}.cta{display:inline-block;background:#1e3a5f;color:#38bdf8;padding:.5rem 1.25rem;border-radius:8px;font-weight:500;margin-top:.5rem;margin-right:.5rem;border:1px solid #2563eb33;transition:background .2s}.cta:hover{background:#1e4a7f;text-decoration:none}
+    </style>
+</head>
+<body>
+<div class="top-bar"><a href="/">← Portfolio</a><span class="sep">|</span><a href="/loadbalancer/app">Try It</a><span class="sep">|</span><a href="/apidocs/#/Load%20Balancer">Swagger</a></div>
+<div class="container">
+
+<h1>⚖️ Load Balancer — System Design</h1>
+<p class="subtitle">Distributing traffic across servers for reliability and performance</p>
+
+<div class="toc"><h3>Contents</h3><ol>
+    <li><a href="#why">Why Load Balance?</a></li>
+    <li><a href="#types">Types of Load Balancers</a></li>
+    <li><a href="#algorithms">Algorithms</a></li>
+    <li><a href="#health">Health Checks</a></li>
+    <li><a href="#layers">L4 vs L7</a></li>
+    <li><a href="#ha">High Availability</a></li>
+    <li><a href="#real-world">Real-World Systems</a></li>
+</ol></div>
+
+<h2 id="why">1. Why Load Balance?</h2>
+<ul>
+    <li><strong>Distribute load</strong> — prevent any single server from being overwhelmed</li>
+    <li><strong>High availability</strong> — if one server dies, traffic goes to healthy ones</li>
+    <li><strong>Horizontal scaling</strong> — add servers to handle more traffic</li>
+    <li><strong>Zero downtime deploys</strong> — drain one server, upgrade, bring back</li>
+</ul>
+
+<div class="diagram">
+<pre><code>                    ┌──────────────┐
+  Clients ─────────►│ Load Balancer │
+                    └──────┬───────┘
+              ┌────────────┼────────────┐
+              ▼            ▼            ▼
+         ┌────────┐  ┌────────┐  ┌────────┐
+         │ Srv 1  │  │ Srv 2  │  │ Srv 3  │
+         └────────┘  └────────┘  └────────┘</code></pre>
+</div>
+
+<h2 id="algorithms">2. Algorithms</h2>
+<table>
+    <tr><th>Algorithm</th><th>How it works</th><th>Best for</th></tr>
+    <tr><td><strong>Round Robin</strong></td><td>Cycle through servers 1→2→3→1→…</td><td>Equal servers, stateless requests</td></tr>
+    <tr><td><strong>Weighted Round Robin</strong></td><td>Higher-weight servers get more requests</td><td>Mixed server capacities</td></tr>
+    <tr><td><strong>Least Connections</strong></td><td>Route to server with fewest active connections</td><td>Long-lived connections, varying request duration</td></tr>
+    <tr><td><strong>Random</strong></td><td>Pick a random healthy server</td><td>Simple, surprisingly effective</td></tr>
+    <tr><td><strong>IP Hash</strong></td><td>Hash client IP → consistent server</td><td>Session affinity (sticky sessions)</td></tr>
+    <tr><td><strong>Least Response Time</strong></td><td>Route to server with lowest avg latency</td><td>Performance-sensitive workloads</td></tr>
+</table>
+
+<div class="callout green">
+    <strong>Round Robin</strong> is the default in most LBs. <strong>Least Connections</strong> is better when requests have varying processing times.
+</div>
+
+<h2 id="health">3. Health Checks</h2>
+<pre><code>Active health check:
+  LB pings each server every 10s → GET /health
+  3 consecutive failures → mark unhealthy
+  1 success → mark healthy again
+
+Passive health check:
+  Monitor actual request failures
+  5xx errors → increment failure counter
+  Threshold exceeded → mark unhealthy</code></pre>
+
+<h2 id="types">4. Types</h2>
+<table>
+    <tr><th>Type</th><th>Example</th><th>Pros</th></tr>
+    <tr><td>Hardware LB</td><td>F5, Citrix</td><td>Very fast, dedicated hardware</td></tr>
+    <tr><td>Software LB</td><td>Nginx, HAProxy, Envoy</td><td>Flexible, cheap, scriptable</td></tr>
+    <tr><td>Cloud LB</td><td>AWS ALB/NLB, Azure LB</td><td>Managed, auto-scaling</td></tr>
+    <tr><td>DNS LB</td><td>Route 53, Cloudflare</td><td>Global, geo-routing</td></tr>
+</table>
+
+<h2 id="layers">5. L4 vs L7</h2>
+<table>
+    <tr><th>Layer</th><th>Operates on</th><th>Can inspect</th><th>Example</th></tr>
+    <tr><td><strong>L4 (Transport)</strong></td><td>TCP/UDP packets</td><td>IP, port only</td><td>AWS NLB, Azure LB</td></tr>
+    <tr><td><strong>L7 (Application)</strong></td><td>HTTP requests</td><td>URL, headers, cookies, body</td><td>AWS ALB, Nginx, Envoy</td></tr>
+</table>
+<p>L7 is more powerful — can route <code>/api/*</code> to one pool and <code>/static/*</code> to another.</p>
+
+<h2 id="ha">6. High Availability</h2>
+<pre><code>Active-Passive:
+  Primary LB handles all traffic
+  Standby LB takes over on failure (via VRRP/floating IP)
+
+Active-Active:
+  Multiple LBs behind DNS round-robin
+  Each handles a portion of traffic
+  Any can fail without downtime</code></pre>
+
+<h2 id="real-world">7. Real-World Systems</h2>
+<table>
+    <tr><th>System</th><th>Notable approach</th></tr>
+    <tr><td>Nginx</td><td>Event-driven, 10K+ concurrent connections, L7</td></tr>
+    <tr><td>HAProxy</td><td>High-performance TCP/HTTP LB, health checks</td></tr>
+    <tr><td>Envoy</td><td>Service mesh sidecar, advanced observability</td></tr>
+    <tr><td>AWS ALB</td><td>Managed L7, target groups, path-based routing</td></tr>
+    <tr><td>Cloudflare</td><td>Global anycast DNS + reverse proxy</td></tr>
+</table>
+
+<h2>Try It</h2>
+<p>Add servers, simulate traffic with different algorithms, toggle health, and see the distribution:</p>
+<a href="/loadbalancer/app" class="cta">Try the Load Balancer</a>
+<a href="/" class="cta">← Back to Portfolio</a>
+</div>
+</body>
+</html>

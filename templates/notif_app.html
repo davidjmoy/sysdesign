@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notifications — Try It</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#cbd5e1;min-height:100vh;display:flex;flex-direction:column}
+        a{color:#38bdf8;text-decoration:none}a:hover{text-decoration:underline}
+        .top-bar{background:#1e293b;border-bottom:1px solid #334155;padding:.5rem 1.5rem;display:flex;align-items:center;gap:1rem;flex-shrink:0}
+        .top-bar .sep{color:#475569}
+        .container{max-width:900px;margin:0 auto;padding:1.5rem 1.5rem 4rem;width:100%}
+        h1{font-size:1.8rem;color:#f1f5f9;margin-bottom:.25rem}
+        .subtitle{color:#64748b;margin-bottom:1rem;font-size:.95rem}
+        h2{font-size:1.1rem;color:#e2e8f0;margin-top:1.5rem;margin-bottom:.5rem}
+        button{padding:.5rem 1.25rem;border:none;border-radius:8px;font-size:.85rem;font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap}
+        .btn-primary{background:#2563eb;color:#fff}.btn-primary:hover{background:#1d4ed8}
+        .btn-secondary{background:#334155;color:#cbd5e1}.btn-secondary:hover{background:#475569}
+        .btn-danger{background:#991b1b;color:#fca5a5}.btn-danger:hover{background:#7f1d1d}
+        .btn-sm{padding:.35rem .75rem;font-size:.8rem}
+        .controls{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-bottom:.75rem}
+
+        /* Connection status */
+        .conn-status{display:flex;align-items:center;gap:.4rem;font-size:.8rem;padding:.4rem .8rem;border-radius:999px;background:#1e293b;border:1px solid #334155}
+        .conn-dot{width:8px;height:8px;border-radius:50%}
+        .conn-status.connected .conn-dot{background:#4ade80}
+        .conn-status.disconnected .conn-dot{background:#f87171}
+
+        /* Stats */
+        .stats-bar{display:flex;gap:1.5rem;padding:.5rem 1rem;background:#1e293b;border:1px solid #334155;border-radius:8px;font-size:.85rem;margin-bottom:1rem;flex-wrap:wrap}
+        .stats-bar .stat-val{color:#e2e8f0;font-weight:700;margin-right:.3rem}
+        .stats-bar .stat-label{color:#64748b}
+
+        /* Notification feed */
+        .feed{max-height:500px;overflow-y:auto;display:flex;flex-direction:column;gap:.4rem}
+        .notif{
+            padding:.6rem .8rem;border-radius:8px;display:flex;gap:.6rem;align-items:flex-start;
+            animation:slideIn .25s ease-out;border:1px solid transparent
+        }
+        @keyframes slideIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:translateX(0)}}
+        .notif.info{background:#0c2d48;border-color:#1e3a5f}
+        .notif.success{background:#052e16;border-color:#166534}
+        .notif.warning{background:#422006;border-color:#854d0e}
+        .notif.error{background:#2a0f14;border-color:#991b1b}
+        .notif.alert{background:#2a0f2a;border-color:#86198f}
+        .notif-icon{font-size:1.2rem;flex-shrink:0;margin-top:.1rem}
+        .notif-content{flex:1;min-width:0}
+        .notif-title{font-weight:700;font-size:.85rem;color:#f1f5f9}
+        .notif-body{font-size:.8rem;color:#94a3b8;margin-top:.1rem}
+        .notif-meta{font-size:.65rem;color:#475569;margin-top:.2rem;display:flex;gap:.75rem}
+        .notif-priority{font-size:.65rem;font-weight:700;padding:.1rem .3rem;border-radius:4px}
+        .prio-critical{background:#7f1d1d;color:#fca5a5}
+        .prio-high{background:#854d0e;color:#fde68a}
+        .prio-normal{background:#1e3a5f;color:#93c5fd}
+        .prio-low{background:#1e293b;color:#64748b}
+
+        /* Channel pills */
+        .channel-pills{display:flex;gap:.3rem;flex-wrap:wrap;margin-bottom:1rem}
+        .ch-pill{
+            padding:.3rem .7rem;border-radius:999px;font-size:.75rem;font-weight:600;
+            background:#1e293b;border:1px solid #334155;color:#94a3b8;cursor:pointer;transition:all .15s
+        }
+        .ch-pill:hover{border-color:#38bdf8;color:#e2e8f0}
+        .ch-pill.active{background:#2563eb;border-color:#2563eb;color:#fff}
+        .ch-pill .count{margin-left:.3rem;opacity:.6}
+
+        .empty{color:#475569;text-align:center;padding:2rem;font-size:.9rem}
+
+        /* Toast (top-right popup) */
+        .toast-container{position:fixed;top:60px;right:20px;display:flex;flex-direction:column;gap:.4rem;z-index:999;pointer-events:none}
+        .toast{
+            padding:.5rem .8rem;border-radius:8px;min-width:280px;max-width:360px;
+            animation:toastIn .3s ease-out;pointer-events:auto;
+            box-shadow:0 4px 20px rgba(0,0,0,.4)
+        }
+        .toast.info{background:#0c4a6e;border:1px solid #0369a1}
+        .toast.success{background:#14532d;border:1px solid #166534}
+        .toast.warning{background:#713f12;border:1px solid #854d0e}
+        .toast.error{background:#7f1d1d;border:1px solid #991b1b}
+        .toast.alert{background:#581c87;border:1px solid #86198f}
+        .toast .toast-title{font-weight:700;font-size:.8rem;color:#f1f5f9}
+        .toast .toast-body{font-size:.75rem;color:#cbd5e1;margin-top:.1rem}
+        @keyframes toastIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+        @keyframes toastOut{from{opacity:1}to{opacity:0;transform:translateX(20px)}}
+    </style>
+</head>
+<body>
+<div class="top-bar">
+    <a href="/">← Portfolio</a><span class="sep">|</span>
+    <a href="/notifications/explain">System Design</a><span class="sep">|</span>
+    <a href="/apidocs/#/Notifications">Swagger</a>
+    <span style="margin-left:auto">
+        <span class="conn-status disconnected" id="conn-status">
+            <span class="conn-dot"></span>
+            <span id="conn-text">Disconnected</span>
+        </span>
+    </span>
+</div>
+
+<div class="container">
+    <h1>🔔 Notifications</h1>
+    <p class="subtitle">Real-time push via Server-Sent Events — watch notifications arrive instantly</p>
+
+    <div class="stats-bar">
+        <div><span class="stat-val" id="s-received">0</span><span class="stat-label">Received</span></div>
+        <div><span class="stat-val" id="s-channel">all</span><span class="stat-label">Subscribed</span></div>
+        <div><span class="stat-val" id="s-total">0</span><span class="stat-label">Total Sent</span></div>
+        <div><span class="stat-val" id="s-sse-ms">—</span><span class="stat-label">SSE Latency</span></div>
+        <div><span class="stat-val" id="s-poll-ms">—</span><span class="stat-label">Poll Latency</span></div>
+    </div>
+
+    <!-- Publish Controls -->
+    <h2>Send Notifications</h2>
+    <div class="controls">
+        <button class="btn-primary" onclick="simulate(1)">Send 1</button>
+        <button class="btn-secondary" onclick="simulate(5)">Burst 5</button>
+        <button class="btn-secondary" onclick="simulate(10)">Burst 10</button>
+        <button class="btn-danger btn-sm" onclick="clearFeed()">Clear Feed</button>
+    </div>
+
+    <!-- Channel filter -->
+    <h2>Channel</h2>
+    <div class="channel-pills" id="channel-pills">
+        <div class="ch-pill active" data-ch="all" onclick="switchChannel('all')">all</div>
+        <div class="ch-pill" data-ch="alerts" onclick="switchChannel('alerts')">alerts</div>
+        <div class="ch-pill" data-ch="deploys" onclick="switchChannel('deploys')">deploys</div>
+        <div class="ch-pill" data-ch="orders" onclick="switchChannel('orders')">orders</div>
+        <div class="ch-pill" data-ch="users" onclick="switchChannel('users')">users</div>
+        <div class="ch-pill" data-ch="security" onclick="switchChannel('security')">security</div>
+    </div>
+
+    <!-- Side-by-side comparison -->
+    <h2>SSE (Push) vs Polling (Pull)</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem">
+        <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.4rem">
+                <span style="font-weight:700;color:#4ade80;font-size:.85rem">⚡ SSE (Real-time Push)</span>
+                <span style="font-size:.75rem;color:#64748b">Latency: <strong id="s-sse-ms2" style="color:#4ade80">—</strong></span>
+            </div>
+            <div class="feed" id="feed-sse" style="max-height:350px;border:1px solid #166534;border-radius:8px;padding:.5rem">
+                <div class="empty" style="padding:1rem">SSE events appear here instantly</div>
+            </div>
+        </div>
+        <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.4rem">
+                <span style="font-weight:700;color:#facc15;font-size:.85rem">🔄 Polling (Every 2s)</span>
+                <span style="font-size:.75rem;color:#64748b">Latency: <strong id="s-poll-ms2" style="color:#facc15">—</strong></span>
+            </div>
+            <div class="feed" id="feed-poll" style="max-height:350px;border:1px solid #854d0e;border-radius:8px;padding:.5rem">
+                <div class="empty" style="padding:1rem">Polled events appear here with delay</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+const API = '/notifications/api';
+const ICONS = {info:'ℹ️', success:'✅', warning:'⚠️', error:'❌', alert:'🚨'};
+let eventSource = null;
+let currentChannel = 'all';
+let receivedCount = 0;
+let seenIdsSSE = new Set();
+let seenIdsPoll = new Set();
+let sseCount = 0;
+let pollCount = 0;
+
+function connectSSE(channel) {
+    if (eventSource) { eventSource.close(); }
+    const el = document.getElementById('conn-status');
+    const txt = document.getElementById('conn-text');
+
+    eventSource = new EventSource(`${API}/stream/${channel}`);
+
+    eventSource.addEventListener('connected', () => {
+        el.className = 'conn-status connected';
+        txt.textContent = `Connected (${channel})`;
+    });
+
+    eventSource.addEventListener('notification', (e) => {
+        const notif = JSON.parse(e.data);
+        if (seenIdsSSE.has(notif.id)) return;
+        seenIdsSSE.add(notif.id);
+        sseCount++;
+        receivedCount++;
+        document.getElementById('s-received').textContent = receivedCount;
+        addToFeed(notif, 'feed-sse');
+        showToast(notif);
+        // Measure SSE latency
+        if (window._lastSendTime) {
+            const sseMs = Math.round(performance.now() - window._lastSendTime);
+            document.getElementById('s-sse-ms').textContent = sseMs + 'ms';
+            document.getElementById('s-sse-ms2').textContent = sseMs + 'ms';
+            window._lastSendTime = null;
+        }
+    });
+
+    eventSource.onerror = () => {
+        el.className = 'conn-status disconnected';
+        txt.textContent = 'Reconnecting...';
+    };
+}
+
+function switchChannel(ch) {
+    currentChannel = ch;
+    document.querySelectorAll('.ch-pill').forEach(p =>
+        p.classList.toggle('active', p.dataset.ch === ch));
+    document.getElementById('s-channel').textContent = ch;
+    connectSSE(ch);
+}
+
+function addToFeed(n, feedId) {
+    const feed = document.getElementById(feedId);
+    // Remove empty placeholder
+    const empty = feed.querySelector('.empty');
+    if (empty) empty.remove();
+
+    const div = document.createElement('div');
+    div.className = `notif ${n.type}`;
+    const time = new Date(n.timestamp * 1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    div.innerHTML = `
+        <span class="notif-icon">${ICONS[n.type] || '📌'}</span>
+        <div class="notif-content">
+            <div class="notif-title">${esc(n.title)}</div>
+            ${n.body ? `<div class="notif-body">${esc(n.body)}</div>` : ''}
+            <div class="notif-meta">
+                <span>#${esc(n.channel)}</span>
+                <span>${esc(n.sender)}</span>
+                <span>${time}</span>
+                <span class="notif-priority prio-${n.priority}">${n.priority}</span>
+            </div>
+        </div>
+    `;
+    feed.insertBefore(div, feed.firstChild);
+
+    // Keep max 50 per feed
+    while (feed.children.length > 50) feed.removeChild(feed.lastChild);
+}
+
+function showToast(n) {
+    const container = document.getElementById('toast-container');
+    const div = document.createElement('div');
+    div.className = `toast ${n.type}`;
+    div.innerHTML = `
+        <div class="toast-title">${ICONS[n.type] || ''} ${esc(n.title)}</div>
+        ${n.body ? `<div class="toast-body">${esc(n.body)}</div>` : ''}
+    `;
+    container.appendChild(div);
+
+    // Auto-remove after 4s
+    setTimeout(() => {
+        div.style.animation = 'toastOut .3s ease-in forwards';
+        setTimeout(() => div.remove(), 300);
+    }, 4000);
+
+    // Max 5 toasts
+    while (container.children.length > 5) container.removeChild(container.firstChild);
+}
+
+async function simulate(count) {
+    const btn = event && event.target;
+    if (btn) btn.disabled = true;
+    window._lastSendTime = performance.now();
+    try {
+        await fetch(`${API}/simulate`, {
+            method:'POST', headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({count})
+        });
+        loadStats();
+    } finally {
+        if (btn) setTimeout(() => btn.disabled = false, 500);
+    }
+}
+
+async function pollHistory() {
+    const pollStart = performance.now();
+    try {
+        const msgs = await (await fetch(`${API}/history?limit=20`)).json();
+        let added = false;
+        msgs.forEach(n => {
+            if (!seenIdsPoll.has(n.id)) {
+                seenIdsPoll.add(n.id);
+                pollCount++;
+                addToFeed(n, 'feed-poll');
+                added = true;
+            }
+        });
+        if (added) {
+            const pollMs = Math.round(performance.now() - pollStart);
+            document.getElementById('s-poll-ms').textContent = pollMs + 'ms';
+            document.getElementById('s-poll-ms2').textContent = pollMs + 'ms';
+        }
+    } catch(e) {}
+}
+
+async function loadStats() {
+    try {
+        const stats = await (await fetch(`${API}/stats`)).json();
+        document.getElementById('s-total').textContent = stats.total_sent;
+    } catch(e) {}
+}
+
+function clearFeed() {
+    document.getElementById('feed-sse').innerHTML = '<div class="empty" style="padding:1rem">SSE events appear here instantly</div>';
+    document.getElementById('feed-poll').innerHTML = '<div class="empty" style="padding:1rem">Polled events appear here with delay</div>';
+    receivedCount = 0; sseCount = 0; pollCount = 0;
+    seenIdsSSE.clear(); seenIdsPoll.clear();
+    document.getElementById('s-received').textContent = '0';
+    document.getElementById('s-sse-ms').textContent = '\u2014';
+    document.getElementById('s-poll-ms').textContent = '\u2014';
+    document.getElementById('s-sse-ms2').textContent = '\u2014';
+    document.getElementById('s-poll-ms2').textContent = '\u2014';
+}
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+// Start SSE connection
+connectSSE('all');
+// Polling runs every 2 seconds (simulating a typical polling interval)
+setInterval(pollHistory, 2000);
+setInterval(loadStats, 5000);
+loadStats();
+</script>
+</body>
+</html>

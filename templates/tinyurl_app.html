@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TinyURL — Try It</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#cbd5e1;min-height:100vh}
+        a{color:#38bdf8;text-decoration:none}a:hover{text-decoration:underline}
+        .top-bar{background:#1e293b;border-bottom:1px solid #334155;padding:.75rem 2rem;display:flex;align-items:center;gap:1rem;position:sticky;top:0;z-index:10}
+        .top-bar .sep{color:#475569}
+        .container{max-width:720px;margin:0 auto;padding:2rem 1.5rem 4rem}
+        h1{font-size:1.8rem;color:#f1f5f9;margin-bottom:.25rem}
+        .subtitle{color:#64748b;margin-bottom:2rem;font-size:.95rem}
+        h2{font-size:1.2rem;color:#e2e8f0;margin-top:2rem;margin-bottom:.75rem}
+
+        .form-group{margin-bottom:1rem}
+        label{display:block;color:#94a3b8;font-size:.85rem;margin-bottom:.3rem}
+        input[type="text"],input[type="number"]{
+            width:100%;padding:.6rem .8rem;background:#1e293b;border:1px solid #334155;
+            border-radius:8px;color:#e2e8f0;font-size:.95rem;outline:none;transition:border .2s
+        }
+        input:focus{border-color:#38bdf8}
+        .row{display:flex;gap:1rem}
+        .row .form-group{flex:1}
+        button{
+            padding:.6rem 1.5rem;border:none;border-radius:8px;font-size:.95rem;
+            font-weight:600;cursor:pointer;transition:background .2s
+        }
+        .btn-primary{background:#2563eb;color:#fff}
+        .btn-primary:hover{background:#1d4ed8}
+        .btn-secondary{background:#334155;color:#cbd5e1}
+        .btn-secondary:hover{background:#475569}
+
+        .result-card{
+            background:#1e293b;border:1px solid #334155;border-radius:10px;
+            padding:1.25rem;margin-top:1rem;display:none
+        }
+        .result-card.show{display:block}
+        .result-card .short-url{font-size:1.2rem;color:#38bdf8;word-break:break-all}
+        .result-card .meta{color:#64748b;font-size:.8rem;margin-top:.5rem}
+
+        .stats-card{
+            background:#1e293b;border:1px solid #334155;border-radius:10px;
+            padding:1.25rem;margin-top:1rem;display:none
+        }
+        .stats-card.show{display:block}
+        .stats-row{display:flex;justify-content:space-between;padding:.4rem 0;border-bottom:1px solid #1e3a5f}
+        .stats-row:last-child{border:none}
+        .stats-label{color:#94a3b8;font-size:.85rem}
+        .stats-value{color:#e2e8f0;font-size:.85rem;font-weight:600}
+
+        .history{margin-top:2rem}
+        .history-item{
+            background:#1e293b;border:1px solid #334155;border-radius:8px;
+            padding:.75rem 1rem;margin-bottom:.5rem;display:flex;justify-content:space-between;align-items:center
+        }
+        .history-item .left{flex:1;min-width:0}
+        .history-item .code{color:#38bdf8;font-weight:600;font-size:.95rem}
+        .history-item .url{color:#64748b;font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .history-item button{margin-left:.75rem;flex-shrink:0}
+
+        .error{color:#f87171;font-size:.85rem;margin-top:.5rem;display:none}
+        .error.show{display:block}
+        .empty{color:#475569;text-align:center;padding:2rem;font-size:.9rem}
+    </style>
+</head>
+<body>
+
+<div class="top-bar">
+    <a href="/">← Portfolio</a>
+    <span class="sep">|</span>
+    <a href="/tinyurl/explain">System Design</a>
+    <span class="sep">|</span>
+    <a href="/apidocs/#/TinyURL">Swagger</a>
+</div>
+
+<div class="container">
+    <h1>🔗 TinyURL</h1>
+    <p class="subtitle">Shorten URLs, track clicks, use custom aliases</p>
+
+    <!-- Shorten Form -->
+    <h2>Shorten a URL</h2>
+    <div class="form-group">
+        <label for="long-url">Long URL</label>
+        <input type="text" id="long-url" placeholder="https://www.example.com/very/long/path/to/page">
+    </div>
+    <div class="row">
+        <div class="form-group">
+            <label for="alias">Custom Alias (optional)</label>
+            <input type="text" id="alias" placeholder="my-link" maxlength="16">
+        </div>
+        <div class="form-group">
+            <label for="ttl">TTL in seconds (optional)</label>
+            <input type="number" id="ttl" placeholder="3600" min="0">
+        </div>
+    </div>
+    <button class="btn-primary" onclick="shortenUrl()">Shorten</button>
+    <div id="shorten-error" class="error"></div>
+
+    <div id="result" class="result-card">
+        <div class="short-url" id="result-url"></div>
+        <div class="meta" id="result-meta"></div>
+    </div>
+
+    <!-- Lookup Stats -->
+    <h2>Lookup Stats</h2>
+    <div style="display:flex;gap:.75rem">
+        <div class="form-group" style="flex:1">
+            <label for="stat-code">Short Code</label>
+            <input type="text" id="stat-code" placeholder="aB3kZ90">
+        </div>
+        <button class="btn-secondary" style="align-self:flex-end;margin-bottom:1rem" onclick="lookupStats()">Lookup</button>
+    </div>
+    <div id="stats-error" class="error"></div>
+
+    <div id="stats" class="stats-card">
+        <div class="stats-row"><span class="stats-label">Short Code</span><span class="stats-value" id="s-code"></span></div>
+        <div class="stats-row"><span class="stats-label">Long URL</span><span class="stats-value" id="s-url" style="word-break:break-all"></span></div>
+        <div class="stats-row"><span class="stats-label">Clicks</span><span class="stats-value" id="s-clicks"></span></div>
+        <div class="stats-row"><span class="stats-label">Created</span><span class="stats-value" id="s-created"></span></div>
+        <div class="stats-row"><span class="stats-label">Expires</span><span class="stats-value" id="s-expires"></span></div>
+    </div>
+
+    <!-- History -->
+    <h2>Recent Shortenings</h2>
+    <div id="history">
+        <div class="empty">No URLs shortened yet — try it above!</div>
+    </div>
+</div>
+
+<script>
+const API = '/tinyurl';
+let history = [];
+
+async function shortenUrl() {
+    const longUrl = document.getElementById('long-url').value.trim();
+    const alias = document.getElementById('alias').value.trim();
+    const ttl = document.getElementById('ttl').value.trim();
+    const errEl = document.getElementById('shorten-error');
+    const resEl = document.getElementById('result');
+    errEl.classList.remove('show');
+    resEl.classList.remove('show');
+
+    if (!longUrl) { showError(errEl, 'Please enter a URL'); return; }
+
+    const body = { long_url: longUrl };
+    if (alias) body.custom_alias = alias;
+    if (ttl) body.ttl_seconds = parseInt(ttl);
+
+    try {
+        const resp = await fetch(`${API}/api/urls`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        const data = await resp.json();
+        if (!resp.ok) { showError(errEl, data.error || 'Request failed'); return; }
+
+        document.getElementById('result-url').textContent = data.short_url;
+        document.getElementById('result-meta').textContent = `Code: ${data.short_code}`;
+        resEl.classList.add('show');
+
+        history.unshift({ code: data.short_code, url: longUrl, short: data.short_url });
+        if (history.length > 10) history.pop();
+        renderHistory();
+
+        document.getElementById('long-url').value = '';
+        document.getElementById('alias').value = '';
+        document.getElementById('ttl').value = '';
+    } catch (e) {
+        showError(errEl, 'Network error');
+    }
+}
+
+async function lookupStats() {
+    const code = document.getElementById('stat-code').value.trim();
+    const errEl = document.getElementById('stats-error');
+    const statsEl = document.getElementById('stats');
+    errEl.classList.remove('show');
+    statsEl.classList.remove('show');
+
+    if (!code) { showError(errEl, 'Enter a short code'); return; }
+
+    try {
+        const resp = await fetch(`${API}/api/urls/${encodeURIComponent(code)}/stats`);
+        const data = await resp.json();
+        if (!resp.ok) { showError(errEl, data.error || 'Not found'); return; }
+
+        document.getElementById('s-code').textContent = data.short_code;
+        document.getElementById('s-url').textContent = data.long_url;
+        document.getElementById('s-clicks').textContent = data.clicks;
+        document.getElementById('s-created').textContent = new Date(data.created_at * 1000).toLocaleString();
+        document.getElementById('s-expires').textContent = data.expires_at ? new Date(data.expires_at * 1000).toLocaleString() : 'Never';
+        statsEl.classList.add('show');
+    } catch (e) {
+        showError(errEl, 'Network error');
+    }
+}
+
+function loadStats(code) {
+    document.getElementById('stat-code').value = code;
+    lookupStats();
+}
+
+function renderHistory() {
+    const el = document.getElementById('history');
+    if (!history.length) { el.innerHTML = '<div class="empty">No URLs shortened yet</div>'; return; }
+    el.innerHTML = history.map(h => `
+        <div class="history-item">
+            <div class="left">
+                <div class="code">${esc(h.code)}</div>
+                <div class="url">${esc(h.url)}</div>
+            </div>
+            <button class="btn-secondary" onclick="loadStats('${esc(h.code)}')">Stats</button>
+        </div>
+    `).join('');
+}
+
+function showError(el, msg) { el.textContent = msg; el.classList.add('show'); }
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+document.getElementById('long-url').addEventListener('keydown', e => { if (e.key === 'Enter') shortenUrl(); });
+document.getElementById('stat-code').addEventListener('keydown', e => { if (e.key === 'Enter') lookupStats(); });
+</script>
+</body>
+</html>

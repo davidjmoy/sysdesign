@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task Queue — System Design</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#cbd5e1;line-height:1.7}
+        a{color:#38bdf8;text-decoration:none}a:hover{text-decoration:underline}
+        .top-bar{background:#1e293b;border-bottom:1px solid #334155;padding:.75rem 2rem;display:flex;align-items:center;gap:1rem;position:sticky;top:0;z-index:10}
+        .top-bar .sep{color:#475569}
+        .container{max-width:860px;margin:0 auto;padding:2rem 1.5rem 4rem}
+        h1{font-size:2rem;color:#f1f5f9;margin-bottom:.25rem}
+        .subtitle{color:#64748b;margin-bottom:2rem;font-size:.95rem}
+        h2{font-size:1.35rem;color:#e2e8f0;margin-top:2.5rem;margin-bottom:.75rem;padding-bottom:.3rem;border-bottom:1px solid #1e3a5f}
+        h3{font-size:1.05rem;color:#93c5fd;margin-top:1.5rem;margin-bottom:.5rem}
+        p{margin-bottom:.75rem}
+        ul,ol{margin-left:1.5rem;margin-bottom:.75rem}li{margin-bottom:.3rem}
+        table{width:100%;border-collapse:collapse;margin-bottom:1rem;font-size:.9rem}
+        th,td{text-align:left;padding:.5rem .75rem;border:1px solid #334155}
+        th{background:#1e293b;color:#93c5fd;font-weight:600}td{background:#0f172a}
+        pre{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:1rem 1.25rem;overflow-x:auto;margin-bottom:1rem;font-size:.85rem;line-height:1.5;color:#e2e8f0}
+        code{font-family:'Cascadia Code','Fira Code',Consolas,monospace}
+        p code,li code{background:#1e293b;padding:.15rem .4rem;border-radius:4px;font-size:.85em;color:#93c5fd}
+        .callout{background:#1e293b;border-left:4px solid #38bdf8;padding:.75rem 1rem;border-radius:0 8px 8px 0;margin-bottom:1rem}
+        .callout.green{border-left-color:#4ade80}.callout.yellow{border-left-color:#facc15}
+        .toc{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:1rem 1.5rem;margin-bottom:2rem}
+        .toc h3{margin-top:0;color:#e2e8f0}.toc ol{margin-bottom:0}
+        .diagram{text-align:center;margin:1.5rem 0}.diagram pre{display:inline-block;text-align:left}
+        .cta{display:inline-block;background:#1e3a5f;color:#38bdf8;padding:.5rem 1.25rem;border-radius:8px;font-weight:500;margin-top:.5rem;margin-right:.5rem;border:1px solid #2563eb33;transition:background .2s}
+        .cta:hover{background:#1e4a7f;text-decoration:none}
+    </style>
+</head>
+<body>
+<div class="top-bar">
+    <a href="/">← Portfolio</a><span class="sep">|</span>
+    <a href="/taskqueue/app">Try It</a><span class="sep">|</span>
+    <a href="/apidocs/#/Task%20Queue">Swagger</a>
+</div>
+<div class="container">
+
+<h1>📨 Task Queue — System Design</h1>
+<p class="subtitle">Decoupling producers from consumers with asynchronous message processing</p>
+
+<div class="toc">
+    <h3>Contents</h3>
+    <ol>
+        <li><a href="#problem">The Problem</a></li>
+        <li><a href="#architecture">Architecture</a></li>
+        <li><a href="#components">Components</a></li>
+        <li><a href="#delivery">Delivery Guarantees</a></li>
+        <li><a href="#patterns">Common Patterns</a></li>
+        <li><a href="#scaling">Scaling Workers</a></li>
+        <li><a href="#failures">Failure Handling</a></li>
+        <li><a href="#real-world">Real-World Systems</a></li>
+        <li><a href="#tradeoffs">Trade-offs</a></li>
+    </ol>
+</div>
+
+<h2 id="problem">1. The Problem</h2>
+<p>Some operations are too slow for a synchronous request-response cycle:</p>
+<ul>
+    <li>Sending emails (0.5–2s per call to SMTP/API)</li>
+    <li>Generating reports or PDFs (5–30s)</li>
+    <li>Image/video processing (seconds to minutes)</li>
+    <li>Webhooks to third-party services (unreliable latency)</li>
+    <li>Data exports (minutes to hours)</li>
+</ul>
+<div class="callout">
+    <strong>Solution:</strong> Accept the request immediately (HTTP 202), enqueue the work, and process it asynchronously with background workers.
+</div>
+
+<h2 id="architecture">2. Architecture</h2>
+<div class="diagram">
+<pre><code>┌──────────┐    enqueue     ┌───────────────┐     poll      ┌──────────┐
+│ Producer  │ ─────────────►│  Message Queue │◄──────────────│ Worker 1 │
+│ (API)     │               │               │               │          │
+└──────────┘               │  ┌──┬──┬──┐   │               └──────────┘
+                            │  │T3│T2│T1│   │
+     POST /tasks            │  └──┴──┴──┘   │◄──────────────┌──────────┐
+     → 202 Accepted         │  (FIFO/Priority)              │ Worker 2 │
+                            └───────────────┘               └──────────┘
+                                    │                              │
+                                    │         ┌──────────┐         │
+                                    └────────►│ Dead Letter│◄───────┘
+                                              │  Queue     │ (failed after retries)
+                                              └──────────┘</code></pre>
+</div>
+
+<h2 id="components">3. Components</h2>
+<h3>Producer</h3>
+<ul>
+    <li>Accepts the user request</li>
+    <li>Validates input, creates a task record</li>
+    <li>Enqueues the task and returns immediately (HTTP 202)</li>
+    <li>Returns a <code>task_id</code> for polling status</li>
+</ul>
+
+<h3>Message Queue</h3>
+<ul>
+    <li>Durably stores tasks until workers process them</li>
+    <li>Supports FIFO or priority ordering</li>
+    <li>Handles visibility timeout (task is invisible while being processed)</li>
+    <li>Provides at-least-once delivery</li>
+</ul>
+
+<h3>Workers</h3>
+<ul>
+    <li>Long-poll or pull tasks from the queue</li>
+    <li>Process the task (send email, resize image, etc.)</li>
+    <li>Acknowledge completion (delete from queue)</li>
+    <li>On failure → task returns to queue for retry</li>
+</ul>
+
+<h2 id="delivery">4. Delivery Guarantees</h2>
+<table>
+    <tr><th>Guarantee</th><th>Meaning</th><th>Systems</th></tr>
+    <tr><td>At-most-once</td><td>Fire and forget, may lose messages</td><td>UDP, basic pub/sub</td></tr>
+    <tr><td>At-least-once</td><td>May deliver duplicates, never loses</td><td>SQS, RabbitMQ, Kafka</td></tr>
+    <tr><td>Exactly-once</td><td>No duplicates, no loss (hard!)</td><td>Kafka transactions</td></tr>
+</table>
+<div class="callout yellow">
+    <strong>Most systems use at-least-once</strong> + idempotent workers. Making workers idempotent is simpler than achieving exactly-once delivery.
+</div>
+
+<h2 id="patterns">5. Common Patterns</h2>
+<h3>Fan-out</h3>
+<p>One message triggers multiple consumers (e.g., new user → send welcome email + create analytics profile + notify team).</p>
+
+<h3>Priority Queue</h3>
+<p>Urgent tasks (password resets) process before low-priority ones (weekly reports).</p>
+
+<h3>Dead Letter Queue (DLQ)</h3>
+<p>Tasks that fail after max retries go to a DLQ for manual inspection instead of being lost.</p>
+
+<h3>Delayed / Scheduled Tasks</h3>
+<p>Tasks with a future execution time (e.g., "send reminder in 24h").</p>
+
+<h2 id="scaling">6. Scaling Workers</h2>
+<pre><code>Queue depth increasing?  → Auto-scale workers up
+Queue depth near zero?   → Scale workers down
+Processing time spiking? → Add more workers or optimize task logic</code></pre>
+
+<table>
+    <tr><th>Signal</th><th>Action</th></tr>
+    <tr><td>Queue depth > threshold</td><td>Add workers</td></tr>
+    <tr><td>Queue depth ≈ 0 for 5 min</td><td>Remove workers</td></tr>
+    <tr><td>Task age > SLA</td><td>Alert + emergency scale</td></tr>
+</table>
+
+<h2 id="failures">7. Failure Handling</h2>
+<ul>
+    <li><strong>Retry with backoff:</strong> 1s → 2s → 4s → 8s → DLQ</li>
+    <li><strong>Visibility timeout:</strong> If worker crashes, task reappears after timeout</li>
+    <li><strong>Idempotency:</strong> Workers must handle duplicate delivery safely</li>
+    <li><strong>Circuit breaker:</strong> If downstream is down, stop processing that task type</li>
+</ul>
+
+<h2 id="real-world">8. Real-World Systems</h2>
+<table>
+    <tr><th>System</th><th>Use case</th></tr>
+    <tr><td>AWS SQS</td><td>General purpose managed queue</td></tr>
+    <tr><td>RabbitMQ</td><td>Flexible routing, exchanges, bindings</td></tr>
+    <tr><td>Apache Kafka</td><td>High-throughput event streaming + queue</td></tr>
+    <tr><td>Celery (Python)</td><td>Task queue framework (uses Redis/RabbitMQ)</td></tr>
+    <tr><td>Sidekiq (Ruby)</td><td>Background job processing</td></tr>
+    <tr><td>Bull (Node.js)</td><td>Redis-backed job queue</td></tr>
+</table>
+
+<h2 id="tradeoffs">9. Trade-offs</h2>
+<table>
+    <tr><th>Decision</th><th>Option A</th><th>Option B</th></tr>
+    <tr><td>Queue type</td><td>Pull (SQS) — workers poll</td><td>Push (RabbitMQ) — broker pushes</td></tr>
+    <tr><td>Ordering</td><td>FIFO (strict order)</td><td>Priority (urgent first)</td></tr>
+    <tr><td>Persistence</td><td>In-memory (fast, lossy)</td><td>Disk-backed (durable, slower)</td></tr>
+    <tr><td>Processing</td><td>Single consumer</td><td>Competing consumers (parallel)</td></tr>
+</table>
+
+<h2>Try It</h2>
+<p>Submit tasks, add workers, and watch them process in real time:</p>
+<a href="/taskqueue/app" class="cta">Try the Task Queue</a>
+<a href="/" class="cta">← Back to Portfolio</a>
+
+</div>
+</body>
+</html>

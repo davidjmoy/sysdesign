@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Load Balancer — Try It</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#cbd5e1;min-height:100vh}
+        a{color:#38bdf8;text-decoration:none}a:hover{text-decoration:underline}
+        .top-bar{background:#1e293b;border-bottom:1px solid #334155;padding:.5rem 1.5rem;display:flex;align-items:center;gap:1rem;flex-shrink:0}
+        .top-bar .sep{color:#475569}
+        .container{max-width:960px;margin:0 auto;padding:1.5rem 1.5rem 4rem}
+        h1{font-size:1.8rem;color:#f1f5f9;margin-bottom:.25rem}
+        .subtitle{color:#64748b;margin-bottom:1.5rem;font-size:.95rem}
+        h2{font-size:1.1rem;color:#e2e8f0;margin-top:1.5rem;margin-bottom:.5rem}
+        button{padding:.5rem 1.25rem;border:none;border-radius:8px;font-size:.85rem;font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap;position:relative}
+        .btn-primary{background:#2563eb;color:#fff}.btn-primary:hover{background:#1d4ed8}
+        .btn-secondary{background:#334155;color:#cbd5e1}.btn-secondary:hover{background:#475569}
+        .btn-danger{background:#991b1b;color:#fca5a5}.btn-danger:hover{background:#7f1d1d}
+        .btn-success{background:#15803d;color:#fff}.btn-success:hover{background:#166534}
+        .btn-sm{padding:.35rem .75rem;font-size:.8rem}
+        button:disabled{opacity:.6;cursor:not-allowed}
+        .spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:.3rem}
+        @keyframes spin{to{transform:rotate(360deg)}}
+        .controls{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-bottom:.75rem}
+
+        /* Server cards */
+        .server-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:.5rem;margin-bottom:1.5rem}
+        .server-card{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:.75rem;position:relative;transition:border-color .2s}
+        .server-card.unhealthy{opacity:.5;border-color:#991b1b}
+        .server-card .name{font-weight:700;font-size:.9rem;color:#e2e8f0;display:flex;align-items:center;gap:.4rem}
+        .server-card .health-dot{width:10px;height:10px;border-radius:50%}
+        .server-card .detail{font-size:.7rem;color:#94a3b8;margin-top:.3rem}
+        .server-card .bar{height:6px;background:#0f172a;border-radius:3px;margin-top:.4rem;overflow:hidden}
+        .server-card .bar-fill{height:100%;border-radius:3px;transition:width .3s}
+        .server-card .actions{display:flex;gap:.3rem;margin-top:.4rem}
+
+        /* Distribution bars */
+        .dist-section{margin-top:1rem}
+        .dist-bar-wrap{margin-bottom:.4rem}
+        .dist-label{display:flex;justify-content:space-between;font-size:.8rem;margin-bottom:.15rem}
+        .dist-label .name{color:#e2e8f0;font-weight:600}
+        .dist-label .pct{color:#94a3b8}
+        .dist-bar{height:20px;background:#1e293b;border-radius:10px;overflow:hidden;border:1px solid #334155}
+        .dist-fill{height:100%;border-radius:10px;transition:width .4s}
+
+        .algo-tabs{display:flex;gap:.3rem;flex-wrap:wrap;margin-bottom:1rem}
+        .algo-tab{padding:.4rem .8rem;border-radius:6px;background:#1e293b;border:1px solid #334155;color:#94a3b8;font-size:.8rem;font-weight:600;cursor:pointer;transition:all .15s}
+        .algo-tab:hover{border-color:#38bdf8;color:#e2e8f0}
+        .algo-tab.active{background:#2563eb;border-color:#2563eb;color:#fff}
+
+        .stats-bar{display:flex;gap:1.5rem;padding:.5rem 1rem;background:#1e293b;border:1px solid #334155;border-radius:8px;font-size:.85rem;margin-bottom:1rem;flex-wrap:wrap}
+        .stats-bar .stat-val{color:#e2e8f0;font-weight:700;margin-right:.3rem}
+        .stats-bar .stat-label{color:#64748b}
+        .empty{color:#475569;text-align:center;padding:1.5rem;font-size:.9rem}
+    </style>
+</head>
+<body>
+<div class="top-bar"><a href="/">← Portfolio</a><span class="sep">|</span><a href="/loadbalancer/explain">System Design</a><span class="sep">|</span><a href="/apidocs/#/Load%20Balancer">Swagger</a></div>
+<div class="container">
+    <h1>⚖️ Load Balancer</h1>
+    <p class="subtitle">Add servers, pick an algorithm, simulate traffic, and watch the distribution</p>
+
+    <!-- Stats -->
+    <div class="stats-bar">
+        <div><span class="stat-val" id="s-servers">0</span><span class="stat-label">Servers</span></div>
+        <div><span class="stat-val" id="s-healthy">0</span><span class="stat-label">Healthy</span></div>
+        <div><span class="stat-val" id="s-total">0</span><span class="stat-label">Total Requests</span></div>
+        <div><span class="stat-val" id="s-algo">round_robin</span><span class="stat-label">Algorithm</span></div>
+    </div>
+
+    <!-- Servers -->
+    <h2>Backend Servers</h2>
+    <div class="controls">
+        <button class="btn-success" onclick="addServer()">+ Add Server</button>
+        <button class="btn-danger btn-sm" onclick="resetAll()">Reset All</button>
+    </div>
+    <div class="server-grid" id="server-grid"><div class="empty">No servers — add some to start</div></div>
+
+    <!-- Algorithm -->
+    <h2>Algorithm</h2>
+    <div class="algo-tabs" id="algo-tabs"></div>
+
+    <!-- Simulate -->
+    <h2>Simulate Traffic</h2>
+    <div class="controls" id="sim-controls">
+        <button class="btn-primary" onclick="simulate(100)">100 Requests</button>
+        <button class="btn-secondary" onclick="simulate(500)">500</button>
+        <button class="btn-secondary" onclick="simulate(1000)">1,000</button>
+        <button class="btn-danger btn-sm" onclick="resetStats()">Reset Stats</button>
+    </div>
+
+    <!-- Distribution -->
+    <h2>Request Distribution</h2>
+    <div id="distribution"><div class="empty">Simulate traffic to see distribution</div></div>
+</div>
+
+<script>
+const API = '/loadbalancer/api';
+const ALGOS = {
+    round_robin: 'Round Robin',
+    weighted_round_robin: 'Weighted RR',
+    least_connections: 'Least Conn',
+    random: 'Random',
+    ip_hash: 'IP Hash',
+    least_response_time: 'Least Latency',
+};
+const COLORS = ['#38bdf8','#818cf8','#4ade80','#facc15','#f87171','#fb923c','#a78bfa','#22d3ee','#e879f9','#34d399'];
+let currentAlgo = 'round_robin';
+let serverCounter = 0;
+
+// Init algo tabs
+document.getElementById('algo-tabs').innerHTML = Object.entries(ALGOS).map(([k,v]) =>
+    `<div class="algo-tab ${k===currentAlgo?'active':''}" data-algo="${k}" onclick="setAlgo('${k}')">${v}</div>`
+).join('');
+
+function setAlgo(algo) {
+    currentAlgo = algo;
+    document.querySelectorAll('.algo-tab').forEach(t => t.classList.toggle('active', t.dataset.algo === algo));
+    document.getElementById('s-algo').textContent = algo;
+}
+
+async function addServer() {
+    const btn = document.querySelector('[onclick="addServer()"]');
+    if (btn) btn.disabled = true;
+    try {
+        await fetch(`${API}/servers/add`, { method:'POST' });
+    } catch(e) {}
+    await refresh();
+    if (btn) btn.disabled = false;
+}
+
+async function removeServer(name) {
+    await fetch(`${API}/servers/${encodeURIComponent(name)}`, {method:'DELETE'});
+    refresh();
+}
+
+async function toggleHealth(name, healthy) {
+    await fetch(`${API}/servers/${encodeURIComponent(name)}/health`, {
+        method:'PUT', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({healthy})
+    });
+    refresh();
+}
+
+async function simulate(count) {
+    setLoading(true);
+    try {
+        const resp = await fetch(`${API}/simulate`, {
+            method:'POST', headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({algorithm: currentAlgo, count})
+        });
+        const data = await resp.json();
+        renderDistribution(data);
+        refresh();
+    } finally {
+        setLoading(false);
+    }
+}
+
+async function resetStats() {
+    await fetch(`${API}/reset`, {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+    document.getElementById('distribution').innerHTML = '<div class="empty">Simulate traffic to see distribution</div>';
+    refresh();
+}
+
+async function resetAll() {
+    await fetch(`${API}/reset`, {method:'POST', headers:{'Content-Type':'application/json'}, body:'{"full":true}'});
+    serverCounter = 0;
+    document.getElementById('distribution').innerHTML = '<div class="empty">Simulate traffic to see distribution</div>';
+    refresh();
+}
+
+async function refresh() {
+    const stats = await (await fetch(`${API}/stats`)).json();
+    const servers = stats.servers;
+
+    // Sync counter
+    servers.forEach(s => {
+        const m = s.name.match(/^server-(\d+)$/);
+        if (m) serverCounter = Math.max(serverCounter, parseInt(m[1]));
+    });
+
+    document.getElementById('s-servers').textContent = servers.length;
+    document.getElementById('s-healthy').textContent = servers.filter(s => s.healthy).length;
+    document.getElementById('s-total').textContent = stats.total_requests.toLocaleString();
+
+    const grid = document.getElementById('server-grid');
+    if (!servers.length) {
+        grid.innerHTML = '<div class="empty">No servers — add some to start</div>';
+        return;
+    }
+
+    const maxReqs = Math.max(1, ...servers.map(s => s.requests_handled));
+    grid.innerHTML = servers.map((s, i) => {
+        const color = COLORS[i % COLORS.length];
+        const pct = (s.requests_handled / maxReqs * 100);
+        return `<div class="server-card ${s.healthy?'':'unhealthy'}">
+            <div class="name">
+                <span class="health-dot" style="background:${s.healthy?'#4ade80':'#f87171'}"></span>
+                ${esc(s.name)}
+            </div>
+            <div class="detail">${s.requests_handled} reqs · ${s.avg_latency_ms}ms avg · w${s.weight}</div>
+            <div class="bar"><div class="bar-fill" style="width:${pct}%;background:${color}"></div></div>
+            <div class="actions">
+                <button class="btn-sm ${s.healthy?'btn-danger':'btn-success'}" onclick="toggleHealth('${esc(s.name)}',${!s.healthy})">${s.healthy?'↓ Down':'↑ Up'}</button>
+                <button class="btn-sm btn-danger" onclick="removeServer('${esc(s.name)}')">×</button>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function renderDistribution(data) {
+    const el = document.getElementById('distribution');
+    const dist = data.distribution;
+    const names = Object.keys(dist).sort();
+    if (!names.length) { el.innerHTML = '<div class="empty">No results</div>'; return; }
+
+    const total = Object.values(dist).reduce((a,b) => a+b, 0);
+    const maxCount = Math.max(...Object.values(dist));
+
+    el.innerHTML = names.map((n, i) => {
+        const count = dist[n];
+        const pct = (count / total * 100).toFixed(1);
+        const barW = (count / maxCount * 100);
+        const color = COLORS[i % COLORS.length];
+        return `<div class="dist-bar-wrap">
+            <div class="dist-label"><span class="name">${esc(n)}</span><span class="pct">${pct}% · ${count} reqs</span></div>
+            <div class="dist-bar"><div class="dist-fill" style="width:${barW}%;background:${color}"></div></div>
+        </div>`;
+    }).join('') + `<div style="color:#64748b;font-size:.8rem;margin-top:.5rem">Algorithm: <strong>${ALGOS[data.algorithm]||data.algorithm}</strong> · ${data.count} requests · Avg latency: ${data.avg_latency_ms}ms</div>`;
+}
+
+function setLoading(on) {
+    document.querySelectorAll('#sim-controls button').forEach(btn => {
+        btn.disabled = on;
+        if (on && !btn.classList.contains('btn-danger')) {
+            btn.dataset.orig = btn.textContent;
+            btn.innerHTML = '<span class="spinner"></span>' + btn.textContent;
+        } else if (!on && btn.dataset.orig) {
+            btn.textContent = btn.dataset.orig;
+            delete btn.dataset.orig;
+        }
+    });
+}
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+refresh();
+</script>
+</body>
+</html>
