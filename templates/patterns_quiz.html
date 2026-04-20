@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Design Patterns — Quiz</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#cbd5e1;min-height:100vh}
+        a{color:#38bdf8;text-decoration:none}a:hover{text-decoration:underline}
+        .top-bar{background:#1e293b;border-bottom:1px solid #334155;padding:.75rem 2rem;display:flex;align-items:center;gap:1rem;position:sticky;top:0;z-index:10}
+        .top-bar .sep{color:#475569}
+        .container{max-width:860px;margin:0 auto;padding:2rem 1.5rem 4rem}
+        h1{font-size:2rem;color:#f1f5f9;margin-bottom:.25rem}
+        .subtitle{color:#64748b;margin-bottom:2rem;font-size:.95rem}
+        /* Category filter */
+        .filters{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1.5rem}
+        .filters button{background:#1e293b;color:#94a3b8;border:1px solid #334155;padding:.35rem .9rem;border-radius:999px;font-size:.8rem;cursor:pointer;transition:all .2s}
+        .filters button:hover,.filters button.active{background:#38bdf8;color:#0f172a;border-color:#38bdf8}
+        /* Progress bar */
+        .progress-bar{background:#1e293b;border-radius:999px;height:8px;margin-bottom:1.5rem;overflow:hidden}
+        .progress-fill{height:100%;background:linear-gradient(90deg,#38bdf8,#818cf8);border-radius:999px;transition:width .4s}
+        .progress-text{text-align:center;color:#64748b;font-size:.8rem;margin-bottom:.75rem}
+        /* Question card */
+        .question-card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:1.5rem;margin-bottom:1.5rem;display:none}
+        .question-card.active{display:block}
+        .question-card .q-tag{display:inline-block;background:#0f172a;color:#38bdf8;padding:.15rem .6rem;border-radius:999px;font-size:.7rem;border:1px solid #1e3a5f;margin-bottom:.75rem}
+        .question-card .q-number{color:#64748b;font-size:.8rem;margin-bottom:.5rem}
+        .question-card h2{font-size:1.1rem;color:#f1f5f9;margin-bottom:1rem;line-height:1.5}
+        .options{display:flex;flex-direction:column;gap:.5rem}
+        .option{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:.75rem 1rem;cursor:pointer;transition:all .2s;font-size:.9rem;line-height:1.4}
+        .option:hover{border-color:#38bdf8;background:#162033}
+        .option.selected{border-color:#38bdf8;background:#0c2d4d}
+        .option.correct{border-color:#4ade80;background:#052e1c;color:#bbf7d0}
+        .option.wrong{border-color:#f87171;background:#2d0a0a;color:#fecaca}
+        .option.reveal-correct{border-color:#4ade80;background:#052e1c;color:#bbf7d0}
+        .explanation{display:none;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:1rem;margin-top:1rem;font-size:.85rem;line-height:1.6;color:#94a3b8}
+        .explanation strong{color:#f1f5f9}
+        .explanation.show{display:block}
+        /* Buttons */
+        .btn-row{display:flex;gap:.75rem;margin-top:1rem;flex-wrap:wrap}
+        .btn{padding:.5rem 1.25rem;border-radius:8px;border:none;font-size:.9rem;font-weight:500;cursor:pointer;transition:all .2s}
+        .btn-primary{background:#38bdf8;color:#0f172a}.btn-primary:hover{background:#7dd3fc}
+        .btn-secondary{background:#334155;color:#cbd5e1}.btn-secondary:hover{background:#475569}
+        .btn:disabled{opacity:.4;cursor:not-allowed}
+        /* Results */
+        .results{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:2rem;text-align:center;display:none}
+        .results h2{font-size:1.5rem;color:#f1f5f9;margin-bottom:.5rem}
+        .results .score{font-size:3rem;font-weight:700;margin:.75rem 0}
+        .results .score.great{color:#4ade80}.results .score.ok{color:#facc15}.results .score.poor{color:#f87171}
+        .results .breakdown{text-align:left;margin-top:1.5rem}
+        .results .breakdown h3{font-size:1rem;color:#e2e8f0;margin-bottom:.75rem}
+        .cat-score{display:flex;justify-content:space-between;align-items:center;padding:.4rem 0;border-bottom:1px solid #334155;font-size:.85rem}
+        .cat-score .bar{flex:1;margin:0 1rem;background:#0f172a;border-radius:999px;height:6px;overflow:hidden}
+        .cat-score .bar-fill{height:100%;border-radius:999px;background:#38bdf8}
+    </style>
+</head>
+<body>
+<div class="top-bar">
+    <a href="/">← Portfolio</a><span class="sep">|</span>
+    <a href="/patterns/flashcards">Flashcards</a>
+</div>
+
+<div class="container">
+    <h1>🧠 System Design Patterns — Quiz</h1>
+    <p class="subtitle">Test your knowledge of the common patterns across 25 HelloInterview questions</p>
+
+    <div class="filters" id="filters"></div>
+
+    <div class="progress-text" id="progressText">Question 1 / 30</div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+
+    <div id="quizContainer"></div>
+
+    <div class="results" id="results">
+        <h2>Quiz Complete!</h2>
+        <div class="score" id="finalScore"></div>
+        <p id="finalMsg" style="color:#94a3b8"></p>
+        <div class="breakdown" id="breakdown">
+            <h3>Score by Category</h3>
+            <div id="catScores"></div>
+        </div>
+        <div class="btn-row" style="justify-content:center;margin-top:1.5rem">
+            <button class="btn btn-primary" onclick="restartQuiz()">Try Again</button>
+            <button class="btn btn-secondary" onclick="restartQuiz('missed')">Retry Missed Only</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const ALL_QUESTIONS = [
+    // ── Read-Heavy CRUD + Feed/Timeline ──
+    {cat:"Feed/Timeline",q:"In a fan-out-on-write architecture, when does feed computation happen?",opts:["When a follower requests their feed","When a user publishes a new post","At scheduled intervals via batch jobs","When the CDN cache expires"],ans:1,explain:"Fan-out on write precomputes feeds <strong>at publish time</strong> — the new post is pushed into each follower's precomputed feed immediately, so reads are fast."},
+    {cat:"Feed/Timeline",q:"Why do systems like Instagram use a hybrid fan-out approach for celebrity accounts?",opts:["Celebrities post less frequently","Fan-out on write for high-follower users wastes enormous write I/O","It's cheaper to store celebrity posts in a CDN","Celebrities need real-time encryption"],ans:1,explain:"A user with millions of followers would generate millions of writes per post with pure fan-out-on-write. Hybrid approaches use fan-out-on-read for celebrities to avoid this <strong>hot-key/write amplification</strong> problem."},
+    {cat:"Feed/Timeline",q:"What pagination strategy is preferred for infinite-scroll timelines?",opts:["Offset-based (LIMIT/OFFSET)","Page number tokens","Cursor-based pagination","Random sampling"],ans:2,explain:"<strong>Cursor-based pagination</strong> uses a pointer (e.g., last post ID + timestamp) to fetch the next page. Unlike OFFSET, it's stable when new items are inserted and performs consistently regardless of page depth."},
+    {cat:"Feed/Timeline",q:"Which data store is most commonly used for precomputed user feeds?",opts:["SQL database with JOIN queries","Redis sorted sets or lists","A graph database","Local browser storage"],ans:1,explain:"<strong>Redis sorted sets</strong> (scored by timestamp) are the go-to for precomputed feeds — they provide O(log N) insertion and O(log N + M) range queries, perfect for timeline retrieval."},
+
+    // ── Real-Time Communication ──
+    {cat:"Real-Time",q:"What is the primary advantage of WebSockets over HTTP long polling?",opts:["WebSockets use less bandwidth on initial connection","WebSockets provide full-duplex communication over a single TCP connection","WebSockets are supported by more browsers","WebSockets don't require a handshake"],ans:1,explain:"WebSockets establish a <strong>persistent, full-duplex connection</strong> — both client and server can send messages at any time without the overhead of repeated HTTP request/response cycles."},
+    {cat:"Real-Time",q:"How is message ordering typically guaranteed in a chat system?",opts:["Using wall-clock timestamps from the client","Assigning per-channel monotonically increasing sequence IDs on the server","Relying on TCP ordering alone","Using a global lock across all channels"],ans:1,explain:"<strong>Per-channel sequence IDs</strong> assigned by the server ensure strict ordering within a conversation. Client clocks can't be trusted, and TCP ordering only applies within a single connection."},
+    {cat:"Real-Time",q:"In WhatsApp-style messaging, what do double blue check marks represent?",opts:["Message sent to server","Message delivered to recipient's device","Message read by recipient","Message decrypted successfully"],ans:2,explain:"WhatsApp uses a <strong>three-stage delivery protocol</strong>: one check = sent to server, two checks = delivered to device, two blue checks = <strong>read</strong> by the recipient."},
+    {cat:"Real-Time",q:"Which pattern is used to distribute real-time messages to multiple subscribers?",opts:["Request-Response","Pub/Sub (Publish-Subscribe)","Batch ETL","Polling with backoff"],ans:1,explain:"<strong>Pub/Sub</strong> decouples publishers from subscribers. Services like Kafka or Redis Pub/Sub fan out messages to all interested subscribers without the publisher needing to know who they are."},
+
+    // ── Geo/Proximity Search ──
+    {cat:"Geo/Proximity",q:"What is a geohash?",opts:["A hash of a user's GPS coordinates for encryption","A hierarchical encoding that converts 2D lat/lng into a 1D string for proximity queries","A consistent hash ring for geographic load balancing","A compression algorithm for map tiles"],ans:1,explain:"A <strong>geohash</strong> encodes latitude/longitude into a base-32 string where nearby locations share a common prefix. This converts 2D proximity into a 1D prefix search — ideal for database indexing."},
+    {cat:"Geo/Proximity",q:"What data structure partitions geographic space by recursively subdividing into four quadrants?",opts:["B-Tree","R-Tree","QuadTree","Skip List"],ans:2,explain:"A <strong>QuadTree</strong> recursively divides 2D space into four quadrants. Each node either holds points or subdivides further, enabling efficient spatial queries like 'find all restaurants within 2km'."},
+    {cat:"Geo/Proximity",q:"In Uber's architecture, how often do drivers typically send location updates?",opts:["Every 30 seconds","Every 3-5 seconds","Once per minute","Only when they stop"],ans:1,explain:"Uber drivers send location updates <strong>every few seconds</strong> (typically 3-5s). This enables near-real-time matching and accurate ETA calculations, but requires significant write throughput at scale."},
+    {cat:"Geo/Proximity",q:"Why can't a simple SQL query like 'WHERE distance < 5km' scale for proximity search?",opts:["SQL doesn't support math functions","It requires a full table scan — no spatial index can help","Standard B-tree indexes don't work on 2D coordinate pairs efficiently","The calculation is too complex for SQL"],ans:2,explain:"A standard B-tree index is 1-dimensional. Filtering by distance requires comparing both lat AND lng, which a single B-tree can't optimize. <strong>Spatial indexes</strong> (R-tree, geohash, QuadTree) solve this by indexing 2D space efficiently."},
+
+    // ── Distributed Infrastructure ──
+    {cat:"Infrastructure",q:"In consistent hashing, what is the purpose of virtual nodes?",opts:["To encrypt data across the ring","To distribute load more evenly by giving each physical node multiple positions on the ring","To replicate data for backup","To hash keys using multiple algorithms"],ans:1,explain:"<strong>Virtual nodes</strong> assign each physical server multiple positions on the hash ring. This smooths out the distribution — without them, adding/removing servers can cause severely unbalanced load."},
+    {cat:"Infrastructure",q:"What does a dead-letter queue (DLQ) store?",opts:["Deleted messages from chat","Messages that failed processing after max retries","Expired cache entries","Logs of dead server nodes"],ans:1,explain:"A <strong>dead-letter queue</strong> captures messages that couldn't be processed after exhausting all retry attempts. This prevents poison messages from blocking the main queue and allows debugging/reprocessing."},
+    {cat:"Infrastructure",q:"Which coordination service is commonly used for leader election in distributed systems?",opts:["Redis","ZooKeeper","Nginx","CloudFront"],ans:1,explain:"<strong>ZooKeeper</strong> (and etcd) provide distributed coordination primitives like leader election, distributed locks, and configuration management through strong consistency guarantees."},
+    {cat:"Infrastructure",q:"What is idempotency in the context of distributed systems?",opts:["Processing a message exactly once","Producing the same result regardless of how many times an operation is applied","Ensuring messages arrive in order","Encrypting messages end-to-end"],ans:1,explain:"An <strong>idempotent operation</strong> produces the same result whether executed once or multiple times. This is critical in distributed systems where retries are common — e.g., charging a credit card should only happen once even if the request is retried."},
+
+    // ── Transactional / Inventory / Booking ──
+    {cat:"Transactions",q:"What problem does optimistic locking solve in a ticket booking system?",opts:["Network latency","Two users purchasing the last ticket simultaneously (overselling)","Database replication lag","Frontend rendering speed"],ans:1,explain:"<strong>Optimistic locking</strong> uses a version number — if two users try to book the same seat, the second update sees a version mismatch and fails, preventing <strong>overselling</strong>."},
+    {cat:"Transactions",q:"What pattern coordinates a multi-step distributed transaction with compensating actions?",opts:["Two-Phase Commit","Saga Pattern","Observer Pattern","Singleton"],ans:1,explain:"The <strong>Saga pattern</strong> breaks a distributed transaction into local transactions, each with a compensating action. If step 3 fails, steps 2 and 1 are rolled back via their compensating actions."},
+    {cat:"Transactions",q:"In Ticketmaster, what prevents bots from holding seats indefinitely?",opts:["CAPTCHA only","A reservation TTL — held seats expire if not confirmed within a time limit","Rate limiting alone","Blocking all automated traffic"],ans:1,explain:"A <strong>reservation TTL</strong> (e.g., 10 minutes) ensures that temporarily reserved seats are released back into inventory if not purchased in time — preventing seat hoarding."},
+    {cat:"Transactions",q:"Why are payment processing services designed to be idempotent?",opts:["To speed up transactions","To prevent double-charging when retries occur due to network failures","To comply with encryption standards","To support multiple currencies"],ans:1,explain:"Network failures can cause a client to retry a payment request. An <strong>idempotent payment service</strong> (using an idempotency key) ensures the charge happens exactly once even if the request is sent multiple times."},
+
+    // ── Media Upload + Processing ──
+    {cat:"Media Pipeline",q:"Why do systems like YouTube use presigned URLs for video uploads?",opts:["For encryption","To let clients upload directly to object storage, bypassing the application server","To compress videos on the client","To validate video content before upload"],ans:1,explain:"<strong>Presigned URLs</strong> let the client upload large files directly to S3/Blob Storage. This offloads bandwidth from the application servers and scales independently — the app just generates a signed URL."},
+    {cat:"Media Pipeline",q:"What is adaptive bitrate streaming (ABR)?",opts:["Compressing video at a fixed quality","Serving different quality levels and letting the player switch based on network conditions","Streaming only audio first, then video","Using multiple CDNs simultaneously"],ans:1,explain:"<strong>Adaptive bitrate streaming</strong> (HLS/DASH) provides multiple quality renditions. The player monitors bandwidth and switches seamlessly between resolutions — giving the best quality without buffering."},
+    {cat:"Media Pipeline",q:"In a media processing pipeline, what triggers transcoding after upload?",opts:["A cron job every minute","A message/event placed on a queue when upload completes","The user clicks a 'process' button","The CDN pulls it on first request"],ans:1,explain:"Upload completion publishes an event (e.g., to SQS/Kafka), which triggers <strong>async transcoding workers</strong>. This decouples upload from processing and allows independent scaling of each stage."},
+
+    // ── Search & Indexing ──
+    {cat:"Search/Indexing",q:"What is an inverted index?",opts:["A database index stored in reverse byte order","A mapping from terms to the list of documents containing those terms","An index that sorts results in descending order","A backup index replicated across regions"],ans:1,explain:"An <strong>inverted index</strong> maps each word to the set of documents containing it. This is the core data structure behind Elasticsearch and Lucene — it makes full-text search fast by avoiding full document scans."},
+    {cat:"Search/Indexing",q:"For typeahead/autocomplete, which data structure efficiently finds all words with a given prefix?",opts:["Hash Map","Trie (prefix tree)","Binary Search Tree","Bloom Filter"],ans:1,explain:"A <strong>Trie</strong> stores strings character-by-character, allowing prefix lookups in O(prefix length). Combined with frequency data at each node, it powers fast autocomplete suggestions."},
+    {cat:"Search/Indexing",q:"How does Elasticsearch achieve horizontal scaling for search?",opts:["Vertical scaling only (bigger machines)","Sharding the index across multiple nodes","Caching all queries in Redis","Using a single master node for all queries"],ans:1,explain:"Elasticsearch <strong>shards</strong> indices across multiple nodes. A search query is broadcast to all shards, each returns its top-K results, and a coordinating node merges them — enabling near-linear scale-out."},
+
+    // ── Counting / Top-K / Analytics ──
+    {cat:"Analytics/Top-K",q:"What data structure provides approximate counts with bounded error using sublinear space?",opts:["HashMap","Count-Min Sketch","AVL Tree","Priority Queue"],ans:1,explain:"A <strong>Count-Min Sketch</strong> uses multiple hash functions and a 2D array of counters. It can overcount but never undercount, using far less memory than exact counting — perfect for high-cardinality streams."},
+    {cat:"Analytics/Top-K",q:"How does HyperLogLog estimate the number of unique elements?",opts:["By sorting and deduplicating all elements","By observing the pattern of leading zeros in hashed values","By sampling every 10th element","By using a Bloom filter"],ans:1,explain:"<strong>HyperLogLog</strong> hashes each element and tracks the maximum number of leading zeros seen. More leading zeros implies more unique values. It estimates cardinality using ~12KB regardless of dataset size."},
+    {cat:"Analytics/Top-K",q:"To maintain the top-K most viewed videos in a sliding window, which combination is typically used?",opts:["HashMap + linked list","Count-Min Sketch + Min-Heap","Bloom Filter + Stack","Trie + Queue"],ans:1,explain:"A <strong>Count-Min Sketch</strong> tracks approximate counts, and a <strong>min-heap of size K</strong> maintains the top-K. For each new event, update the sketch and check if it displaces the heap minimum."},
+    {cat:"Analytics/Top-K",q:"What is the difference between 301 and 302 redirects for a URL shortener's analytics?",opts:["301 is faster, 302 is slower","301 is permanent (browsers cache it, losing analytics), 302 is temporary (each click hits the server)","301 is for HTTPS, 302 is for HTTP","No difference"],ans:1,explain:"A <strong>302 (temporary)</strong> redirect forces every click through the server, enabling accurate click counting. A <strong>301 (permanent)</strong> redirect gets cached by browsers — subsequent clicks bypass the server entirely, losing analytics data."},
+];
+
+let questions = [], current = 0, answers = {}, activeFilter = "All";
+
+function init() {
+    const cats = ["All", ...new Set(ALL_QUESTIONS.map(q => q.cat))];
+    const filtersEl = document.getElementById("filters");
+    cats.forEach(c => {
+        const b = document.createElement("button");
+        b.textContent = c;
+        if (c === "All") b.classList.add("active");
+        b.onclick = () => filterCat(c);
+        filtersEl.appendChild(b);
+    });
+    startQuiz();
+}
+
+function filterCat(cat) {
+    activeFilter = cat;
+    document.querySelectorAll(".filters button").forEach(b => b.classList.toggle("active", b.textContent === cat));
+    startQuiz();
+}
+
+function startQuiz(subset) {
+    let pool = activeFilter === "All" ? [...ALL_QUESTIONS] : ALL_QUESTIONS.filter(q => q.cat === activeFilter);
+    if (subset) pool = pool.filter(q => subset.includes(ALL_QUESTIONS.indexOf(q)));
+    // Shuffle
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[pool[i], pool[j]] = [pool[j], pool[i]]; }
+    questions = pool;
+    current = 0;
+    answers = {};
+    document.getElementById("results").style.display = "none";
+    renderQuestion();
+}
+
+function renderQuestion() {
+    if (current >= questions.length) { showResults(); return; }
+    const qObj = questions[current];
+    const idx = ALL_QUESTIONS.indexOf(qObj);
+    const container = document.getElementById("quizContainer");
+    container.innerHTML = `
+        <div class="question-card active" id="qcard">
+            <span class="q-tag">${qObj.cat}</span>
+            <div class="q-number">Question ${current + 1} of ${questions.length}</div>
+            <h2>${qObj.q}</h2>
+            <div class="options">${qObj.opts.map((o, i) => `<div class="option" data-i="${i}" onclick="selectOption(${i})">${o}</div>`).join("")}</div>
+            <div class="explanation" id="explanation">${qObj.explain}</div>
+            <div class="btn-row">
+                <button class="btn btn-primary" id="submitBtn" onclick="submitAnswer()" disabled>Submit</button>
+                <button class="btn btn-primary" id="nextBtn" onclick="nextQuestion()" style="display:none">Next →</button>
+            </div>
+        </div>`;
+    updateProgress();
+}
+
+function selectOption(i) {
+    if (document.querySelector(".option.correct") || document.querySelector(".option.wrong")) return;
+    document.querySelectorAll(".option").forEach(o => o.classList.remove("selected"));
+    document.querySelector(`.option[data-i="${i}"]`).classList.add("selected");
+    document.getElementById("submitBtn").disabled = false;
+}
+
+function submitAnswer() {
+    const selected = document.querySelector(".option.selected");
+    if (!selected) return;
+    const choice = parseInt(selected.dataset.i);
+    const qObj = questions[current];
+    const correct = choice === qObj.ans;
+    answers[current] = correct;
+
+    selected.classList.remove("selected");
+    selected.classList.add(correct ? "correct" : "wrong");
+    if (!correct) document.querySelector(`.option[data-i="${qObj.ans}"]`).classList.add("reveal-correct");
+
+    document.getElementById("explanation").classList.add("show");
+    document.getElementById("submitBtn").style.display = "none";
+    document.getElementById("nextBtn").style.display = "";
+}
+
+function nextQuestion() { current++; renderQuestion(); }
+
+function updateProgress() {
+    const pct = questions.length > 0 ? ((current) / questions.length * 100) : 0;
+    document.getElementById("progressFill").style.width = pct + "%";
+    document.getElementById("progressText").textContent = `Question ${current + 1} of ${questions.length}`;
+}
+
+function showResults() {
+    const total = questions.length;
+    const correct = Object.values(answers).filter(Boolean).length;
+    const pct = Math.round(correct / total * 100);
+
+    document.getElementById("quizContainer").innerHTML = "";
+    document.getElementById("progressFill").style.width = "100%";
+    document.getElementById("progressText").textContent = `Completed ${total} questions`;
+
+    const scoreEl = document.getElementById("finalScore");
+    scoreEl.textContent = `${pct}%`;
+    scoreEl.className = "score " + (pct >= 80 ? "great" : pct >= 50 ? "ok" : "poor");
+    document.getElementById("finalMsg").textContent = `${correct} of ${total} correct` + (pct >= 80 ? " — Great job!" : pct >= 50 ? " — Not bad, review the missed topics." : " — Keep studying, try the flashcards!");
+
+    // Category breakdown
+    const cats = {};
+    questions.forEach((q, i) => {
+        if (!cats[q.cat]) cats[q.cat] = { correct: 0, total: 0 };
+        cats[q.cat].total++;
+        if (answers[i]) cats[q.cat].correct++;
+    });
+    const scoresEl = document.getElementById("catScores");
+    scoresEl.innerHTML = Object.entries(cats).map(([cat, s]) => {
+        const p = Math.round(s.correct / s.total * 100);
+        return `<div class="cat-score"><span>${cat}</span><div class="bar"><div class="bar-fill" style="width:${p}%;background:${p >= 80 ? '#4ade80' : p >= 50 ? '#facc15' : '#f87171'}"></div></div><span>${s.correct}/${s.total}</span></div>`;
+    }).join("");
+
+    document.getElementById("results").style.display = "block";
+}
+
+function restartQuiz(mode) {
+    if (mode === "missed") {
+        const missed = [];
+        questions.forEach((q, i) => { if (!answers[i]) missed.push(ALL_QUESTIONS.indexOf(q)); });
+        if (missed.length === 0) { startQuiz(); return; }
+        startQuiz(missed);
+    } else {
+        startQuiz();
+    }
+}
+
+init();
+</script>
+</body>
+</html>

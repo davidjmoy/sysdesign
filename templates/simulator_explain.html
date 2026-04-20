@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Design Simulator — Explained</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#cbd5e1;line-height:1.7}a{color:#38bdf8;text-decoration:none}a:hover{text-decoration:underline}.top-bar{background:#1e293b;border-bottom:1px solid #334155;padding:.75rem 2rem;display:flex;align-items:center;gap:1rem;position:sticky;top:0;z-index:10}.top-bar .sep{color:#475569}.container{max-width:860px;margin:0 auto;padding:2rem 1.5rem 4rem}h1{font-size:2rem;color:#f1f5f9;margin-bottom:.25rem}.subtitle{color:#64748b;margin-bottom:2rem;font-size:.95rem}h2{font-size:1.35rem;color:#e2e8f0;margin-top:2.5rem;margin-bottom:.75rem;padding-bottom:.3rem;border-bottom:1px solid #1e3a5f}h3{font-size:1.05rem;color:#93c5fd;margin-top:1.5rem;margin-bottom:.5rem}p{margin-bottom:.75rem}ul,ol{margin-left:1.5rem;margin-bottom:.75rem}li{margin-bottom:.3rem}pre{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:1rem 1.25rem;overflow-x:auto;margin-bottom:1rem;font-size:.85rem;line-height:1.5;color:#e2e8f0}code{font-family:'Cascadia Code','Fira Code',Consolas,monospace}p code,li code{background:#1e293b;padding:.15rem .4rem;border-radius:4px;font-size:.85em;color:#93c5fd}.callout{background:#1e293b;border-left:4px solid #38bdf8;padding:.75rem 1rem;border-radius:0 8px 8px 0;margin-bottom:1rem}.callout.green{border-left-color:#4ade80}.callout.yellow{border-left-color:#facc15}.toc{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:1rem 1.5rem;margin-bottom:2rem}.toc h3{margin-top:0;color:#e2e8f0}.toc ol{margin-bottom:0}.diagram{text-align:center;margin:1.5rem 0}.diagram pre{display:inline-block;text-align:left}.cta{display:inline-block;background:#1e3a5f;color:#38bdf8;padding:.5rem 1.25rem;border-radius:8px;font-weight:500;margin-top:.5rem;margin-right:.5rem;border:1px solid #2563eb33;transition:background .2s}.cta:hover{background:#1e4a7f;text-decoration:none}table{width:100%;border-collapse:collapse;margin-bottom:1rem;font-size:.9rem}th,td{text-align:left;padding:.5rem .75rem;border:1px solid #334155}th{background:#1e293b;color:#93c5fd;font-weight:600}td{background:#0f172a}
+    </style>
+</head>
+<body>
+<div class="top-bar"><a href="/">← Portfolio</a><span class="sep">|</span><a href="/simulator/app">Try It</a></div>
+<div class="container">
+
+<h1>🎮 System Design Simulator — Explained</h1>
+<p class="subtitle">Learn system design by building architectures and watching them behave under load</p>
+
+<div class="toc"><h3>Contents</h3><ol>
+    <li><a href="#concept">Core Concept</a></li>
+    <li><a href="#components">Components</a></li>
+    <li><a href="#simulation">Simulation Model</a></li>
+    <li><a href="#scenarios">Learning Scenarios</a></li>
+    <li><a href="#takeaways">Key Takeaways</a></li>
+</ol></div>
+
+<h2 id="concept">1. Core Concept</h2>
+<p>The simulator uses a <strong>discrete-time tick-based model</strong> to show how requests flow through a system architecture. Instead of modeling real networks, it <strong>exaggerates bottlenecks</strong> to make cause-and-effect obvious.</p>
+
+<div class="callout">The goal is <em>not</em> accuracy — it's intuition. "Does adding X visibly improve system behavior under load?"</div>
+
+<p>Each tick (100ms real-time = 10 ticks/second):</p>
+<ol>
+    <li>Incoming requests are generated at the configured traffic rate</li>
+    <li>Requests flow left → right through connected components</li>
+    <li>Each component processes up to its capacity</li>
+    <li>Excess requests enter a queue (with finite limit)</li>
+    <li>Queue growth increases latency non-linearly</li>
+    <li>If queue overflows → requests are dropped</li>
+</ol>
+
+<h2 id="components">2. Components</h2>
+<table>
+    <tr><th>Component</th><th>Role</th><th>Key Property</th></tr>
+    <tr><td>🌐 API Gateway</td><td>Entry point for all traffic</td><td>High capacity, very low latency</td></tr>
+    <tr><td>⚖️ Load Balancer</td><td>Distributes traffic across instances</td><td>Fans out evenly to downstream nodes</td></tr>
+    <tr><td>⚙️ App Service</td><td>Business logic processing</td><td>Moderate capacity, moderate latency</td></tr>
+    <tr><td>🗄️ Database</td><td>Persistent data store</td><td>Low capacity, high latency — common bottleneck</td></tr>
+    <tr><td>⚡ Cache</td><td>Fast lookup layer</td><td><code>cache_hit_rate</code> reduces downstream load</td></tr>
+    <tr><td>📨 Queue</td><td>Async processing buffer</td><td>High queue limit absorbs spikes</td></tr>
+</table>
+
+<p>Every component has three configurable properties:</p>
+<ul>
+    <li><code>capacity</code> — max requests per second it can process</li>
+    <li><code>base_latency</code> — processing time when load is low (ms)</li>
+    <li><code>queue_limit</code> — how many pending requests it can buffer</li>
+</ul>
+
+<h2 id="simulation">3. Simulation Model</h2>
+
+<h3>Bottleneck Detection</h3>
+<p>When <code>incoming_requests &gt; capacity</code>:</p>
+<pre><code>queue_size increases
+latency = base_latency × (1 + queue_pressure × 3 + queue_pressure² × 10)
+→ latency grows quadratically as queue fills</code></pre>
+
+<h3>Cache Behavior</h3>
+<p>A cache node only forwards <strong>misses</strong> to downstream nodes:</p>
+<pre><code>db_load = incoming × (1 − cache_hit_rate)
+
+Example: 300 req/s with 80% hit rate → only 60 req/s reach the DB</code></pre>
+
+<h3>Load Balancer Fan-Out</h3>
+<p>A load balancer distributes traffic evenly across all downstream connections:</p>
+<pre><code>per_server = total_traffic / num_servers</code></pre>
+
+<h3>Health Status</h3>
+<table>
+    <tr><th>Color</th><th>Condition</th></tr>
+    <tr><td style="color:#22c55e">🟢 Healthy</td><td>Load &lt; 70% capacity, queue low</td></tr>
+    <tr><td style="color:#eab308">🟡 Stressed</td><td>Load 70–95% or queue building</td></tr>
+    <tr><td style="color:#ef4444">🔴 Overloaded</td><td>Load &gt; 95% or queue near limit — requests dropping</td></tr>
+</table>
+
+<h2 id="scenarios">4. Learning Scenarios</h2>
+
+<h3>Scenario 1: Database Bottleneck</h3>
+<div class="diagram">
+<pre><code>API Gateway (1000/s) → App Service (300/s) → Database (80/s)
+                                                    ↑
+                                              BOTTLENECK!</code></pre>
+</div>
+<p>The database can only handle 80 req/s. As traffic increases past that, the queue fills and latency spikes. <strong>Fix: add a Cache node</strong> between App Service and Database with 80% hit rate — only 20% of requests reach the DB.</p>
+
+<div class="callout green">
+    <strong>Try it:</strong> Load the "Database Bottleneck" scenario, start the sim at low traffic, then slowly increase. Watch the DB turn red. Then add a Cache node to fix it!
+</div>
+
+<h2 id="takeaways">5. Key Takeaways</h2>
+<ul>
+    <li><strong>Systems fail at their weakest link</strong> — identify the lowest-capacity component</li>
+    <li><strong>Caching dramatically reduces DB load</strong> — an 80% hit rate means 5× less DB traffic</li>
+    <li><strong>Load balancers spread risk</strong> — N servers means each handles 1/N of traffic</li>
+    <li><strong>Queues absorb spikes</strong> — but they add latency and just delay failure if the spike is sustained</li>
+    <li><strong>Latency compounds</strong> — queue pressure creates non-linear latency growth</li>
+</ul>
+
+<a class="cta" href="/simulator/app">🎮 Try the Simulator</a>
+
+</div>
+</body>
+</html>

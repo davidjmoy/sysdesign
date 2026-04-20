@@ -1,0 +1,2037 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Design Simulator</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#cbd5e1;height:100vh;display:flex;flex-direction:column;overflow:hidden;user-select:none}
+        a{color:#38bdf8;text-decoration:none}a:hover{text-decoration:underline}
+        .top-bar{background:#1e293b;border-bottom:1px solid #334155;padding:.5rem 1.5rem;display:flex;align-items:center;gap:1rem;flex-shrink:0;z-index:100}
+        .top-bar .sep{color:#475569}
+
+        /* Layout */
+        .main{display:flex;flex:1;overflow:hidden}
+        .sidebar{width:200px;background:#1e293b;border-right:1px solid #334155;display:flex;flex-direction:column;flex-shrink:0}
+        .sidebar h3{font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:#64748b;padding:.75rem .75rem .25rem}
+        .palette-item{display:flex;align-items:center;gap:.5rem;padding:.5rem .75rem;cursor:grab;border-radius:6px;margin:0 .5rem .25rem;font-size:.8rem;color:#e2e8f0;transition:background .15s}
+        .palette-item:hover{background:#334155}
+        .palette-item .dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+        .palette-item .info{font-size:.65rem;color:#64748b;margin-top:1px}
+
+        .canvas-area{flex:1;position:relative;overflow:hidden}
+        #canvas{width:100%;height:100%;display:block}
+
+        /* Controls bar */
+        .controls-bar{background:#1e293b;border-top:1px solid #334155;padding:.5rem 1rem;display:flex;align-items:center;gap:1rem;flex-shrink:0;flex-wrap:wrap;z-index:50}
+        .controls-bar label{font-size:.75rem;color:#94a3b8;white-space:nowrap}
+        .controls-bar .group{display:flex;align-items:center;gap:.4rem}
+        button{padding:.4rem 1rem;border:none;border-radius:6px;font-size:.8rem;font-weight:600;cursor:pointer;transition:all .15s}
+        .btn-green{background:#15803d;color:#fff}.btn-green:hover{background:#166534}
+        .btn-blue{background:#2563eb;color:#fff}.btn-blue:hover{background:#1d4ed8}
+        .btn-yellow{background:#a16207;color:#fff}.btn-yellow:hover{background:#854d0e}
+        .btn-red{background:#991b1b;color:#fca5a5}.btn-red:hover{background:#7f1d1d}
+        .btn-gray{background:#334155;color:#cbd5e1}.btn-gray:hover{background:#475569}
+        .btn-sm{padding:.3rem .6rem;font-size:.75rem}
+        input[type=range]{width:120px;accent-color:#38bdf8}
+        .traffic-val{color:#38bdf8;font-weight:700;font-size:.85rem;min-width:60px}
+        .scenario-select{background:#0f172a;color:#cbd5e1;border:1px solid #334155;border-radius:6px;padding:.35rem .5rem;font-size:.8rem}
+
+        /* Metrics panel */
+        .metrics-bar{background:#0f172a;border-top:1px solid #1e3a5f;padding:.4rem 1rem;display:flex;gap:1.5rem;flex-shrink:0;font-size:.8rem;flex-wrap:wrap}
+        .metric{display:flex;align-items:center;gap:.3rem}
+        .metric .val{font-weight:700;color:#e2e8f0}
+        .metric .lbl{color:#64748b}
+
+        /* Tooltip */
+        .tooltip{position:absolute;background:#1e293b;border:1px solid #475569;border-radius:8px;padding:.6rem .8rem;font-size:.75rem;pointer-events:none;z-index:200;display:none;min-width:160px;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+        .tooltip .tt-title{font-weight:700;color:#f1f5f9;margin-bottom:.3rem;font-size:.85rem}
+        .tooltip .tt-row{display:flex;justify-content:space-between;gap:1rem;margin-bottom:.15rem}
+        .tooltip .tt-label{color:#94a3b8}
+        .tooltip .tt-val{color:#e2e8f0;font-weight:600}
+
+        /* Instructions overlay */
+        .instructions{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;color:#475569;font-size:.9rem;pointer-events:none;transition:opacity .3s}
+        .instructions.hidden{opacity:0}
+        .instructions h2{color:#64748b;font-size:1.1rem;margin-bottom:.5rem}
+
+        /* Hint bar */
+        .hint-bar{background:#1e293b;border-bottom:1px solid #334155;padding:.4rem 1rem;font-size:.8rem;color:#94a3b8;display:flex;align-items:center;gap:.5rem;flex-shrink:0;min-height:28px}
+
+        /* Right sidebar — scenarios */
+        .right-sidebar{width:200px;background:#1e293b;border-left:1px solid #334155;display:flex;flex-direction:column;flex-shrink:0;overflow-y:auto}
+        .right-sidebar h3{font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:#64748b;padding:.75rem .75rem .25rem}
+        .scenario-item{padding:.5rem .75rem;cursor:pointer;border-radius:6px;margin:0 .5rem .25rem;font-size:.78rem;color:#94a3b8;transition:background .15s;display:flex;align-items:center;gap:.5rem}
+        .scenario-item:hover{background:#334155;color:#e2e8f0}
+        .scenario-item.active{background:#1e3a5f;color:#38bdf8;border:1px solid #2563eb33}
+        .scenario-item .sc-num{color:#475569;font-weight:700;font-size:.7rem;min-width:18px}
+        .hint-bar:empty{display:none}
+        .hint-bar .hint-name{color:#38bdf8;font-weight:700}
+        .hint-bar .hint-text{color:#94a3b8}
+
+        /* Context menu */
+        .ctx-menu{position:absolute;background:#1e293b;border:1px solid #475569;border-radius:8px;padding:.3rem 0;min-width:140px;z-index:300;box-shadow:0 8px 24px rgba(0,0,0,.5);display:none}
+        .ctx-menu .ctx-item{padding:.4rem .75rem;font-size:.8rem;color:#e2e8f0;cursor:pointer;display:flex;align-items:center;gap:.5rem;transition:background .1s}
+        .ctx-menu .ctx-item:hover{background:#334155}
+        .ctx-menu .ctx-item.danger{color:#fca5a5}
+        .ctx-menu .ctx-item.danger:hover{background:#7f1d1d}
+        .ctx-menu .ctx-sep{height:1px;background:#334155;margin:.2rem 0}
+
+        /* Success banner */
+        .success-banner{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.8);background:linear-gradient(135deg,#064e3b,#065f46);border:2px solid #34d399;border-radius:16px;padding:1.2rem 2rem;text-align:center;z-index:250;opacity:0;pointer-events:none;transition:opacity .4s,transform .4s;box-shadow:0 0 40px rgba(52,211,153,.3)}
+        .success-banner.show{opacity:1;transform:translate(-50%,-50%) scale(1);pointer-events:auto}
+        .success-banner h3{color:#a7f3d0;font-size:1.3rem;margin-bottom:.3rem}
+        .success-banner p{color:#6ee7b7;font-size:.9rem;margin:0}
+        @keyframes nodeGlow{0%{box-shadow:0 0 0 rgba(52,211,153,0)}50%{box-shadow:0 0 30px rgba(52,211,153,.6)}100%{box-shadow:0 0 0 rgba(52,211,153,0)}}
+    </style>
+</head>
+<body>
+<div class="top-bar">
+    <a href="/">← Portfolio</a><span class="sep">|</span>
+    <a href="/simulator/explain">System Design</a>
+</div>
+
+<div class="main">
+    <!-- Palette sidebar -->
+    <div class="sidebar">
+        <h3>Components</h3>
+        <div class="palette-item" draggable="true" data-type="api_gateway">
+            <span class="dot" style="background:#8b5cf6"></span>
+            <div><div>API Gateway</div><div class="info">Entry point</div></div>
+        </div>
+        <div class="palette-item" draggable="true" data-type="load_balancer">
+            <span class="dot" style="background:#38bdf8"></span>
+            <div><div>Load Balancer</div><div class="info">Distributes traffic</div></div>
+        </div>
+        <div class="palette-item" draggable="true" data-type="app_service">
+            <span class="dot" style="background:#34d399"></span>
+            <div><div>App Service</div><div class="info">Business logic</div></div>
+        </div>
+        <div class="palette-item" draggable="true" data-type="database">
+            <span class="dot" style="background:#f97316"></span>
+            <div><div>Database</div><div class="info">Persistent store</div></div>
+        </div>
+        <div class="palette-item" draggable="true" data-type="cache">
+            <span class="dot" style="background:#facc15"></span>
+            <div><div>Cache</div><div class="info">Fast lookup layer</div></div>
+        </div>
+        <div class="palette-item" draggable="true" data-type="queue">
+            <span class="dot" style="background:#f472b6"></span>
+            <div><div>Queue</div><div class="info">Async buffer</div></div>
+        </div>
+        <div class="palette-item" draggable="true" data-type="worker">
+            <span class="dot" style="background:#a78bfa"></span>
+            <div><div>Worker</div><div class="info">Background processor</div></div>
+        </div>
+        <div class="palette-item" draggable="true" data-type="cdn">
+            <span class="dot" style="background:#2dd4bf"></span>
+            <div><div>CDN</div><div class="info">Edge cache layer</div></div>
+        </div>
+        <div class="palette-item" draggable="true" data-type="message_broker">
+            <span class="dot" style="background:#fb923c"></span>
+            <div><div>Message Broker</div><div class="info">Pub/Sub fan-out</div></div>
+        </div>
+
+        <h3 style="margin-top:auto;border-top:1px solid #334155;padding-top:.5rem">Instructions</h3>
+        <div style="padding:.25rem .75rem .75rem;font-size:.7rem;color:#64748b;line-height:1.5">
+            <div>• Drag components to canvas</div>
+            <div>• Click output port <span style="color:#38bdf8">▸</span> then click target node to connect</div>
+            <div>• Click a node to edit</div>
+            <div>• Click an edge to delete it</div>
+            <div>• Right-click for context menu</div>
+            <div>• Delete key removes hovered item</div>
+            <div>• Ctrl+Z to undo</div>
+            <div>• Press Space to pause</div>
+        </div>
+    </div>
+
+    <!-- Canvas -->
+    <div style="display:flex;flex-direction:column;flex:1;overflow:hidden">
+        <div class="hint-bar" id="hint-bar"></div>
+        <div class="canvas-area" id="canvas-area">
+            <canvas id="canvas"></canvas>
+            <div class="instructions" id="instructions">
+                <h2>🎮 System Design Simulator</h2>
+                <div>Drag components from the sidebar to build a system, or load a scenario below.</div>
+            </div>
+        <div class="tooltip" id="tooltip"></div>
+        <div class="ctx-menu" id="ctx-menu"></div>
+        <div class="success-banner" id="success-banner"><h3>✅ System Healthy!</h3><p>Your fix resolved the bottleneck</p></div>
+        </div>
+    </div>
+
+    <!-- Right sidebar — Scenarios -->
+    <div class="right-sidebar" id="right-sidebar">
+        <h3>Scenarios</h3>
+        <div class="scenario-item" onclick="loadScenario('sc_001')" data-sc="sc_001"><span class="sc-num">1</span>Iron Cascade</div>
+        <div class="scenario-item" onclick="loadScenario('sc_002')" data-sc="sc_002"><span class="sc-num">2</span>Phantom Spire</div>
+        <div class="scenario-item" onclick="loadScenario('sc_003')" data-sc="sc_003"><span class="sc-num">3</span>Savage Eclipse</div>
+        <div class="scenario-item" onclick="loadScenario('sc_004')" data-sc="sc_004"><span class="sc-num">4</span>Crimson Vortex</div>
+        <div class="scenario-item" onclick="loadScenario('sc_005')" data-sc="sc_005"><span class="sc-num">5</span>Obsidian Forge</div>
+        <div class="scenario-item" onclick="loadScenario('sc_006')" data-sc="sc_006"><span class="sc-num">6</span>Solar Tempest</div>
+        <div class="scenario-item" onclick="loadScenario('sc_007')" data-sc="sc_007"><span class="sc-num">7</span>Neon Glacier</div>
+        <div class="scenario-item" onclick="loadScenario('sc_008')" data-sc="sc_008"><span class="sc-num">8</span>Ember Monsoon</div>
+        <div class="scenario-item" onclick="loadScenario('sc_009')" data-sc="sc_009"><span class="sc-num">9</span>Copper Horizon</div>
+        <div class="scenario-item" onclick="loadScenario('sc_010')" data-sc="sc_010"><span class="sc-num">10</span>Jade Citadel</div>
+    </div>
+</div>
+
+<!-- Controls -->
+<div class="controls-bar">
+    <div class="group">
+        <button class="btn-green" id="btn-start" onclick="toggleSim()">▶ Start</button>
+        <button class="btn-gray btn-sm" onclick="resetSim()">⟳ Reset</button>
+        <button class="btn-blue btn-sm" id="btn-reload" onclick="reloadScenario()" disabled title="Reload original scenario">↺ Reload Scenario</button>
+        <button class="btn-gray btn-sm" id="btn-undo" onclick="undo()" disabled title="Undo last action (Ctrl+Z)">↩ Undo</button>
+    </div>
+    <div class="group">
+        <label>Traffic</label>
+        <input type="range" id="traffic-slider" min="1" max="100" value="10" oninput="updateTraffic(this.value)">
+        <span class="traffic-val" id="traffic-val">100 req/s</span>
+    </div>
+    <div class="group">
+        <select class="scenario-select" id="profile-select" onchange="loadProfile=this.value" style="font-size:.75rem">
+            <option value="steady">Steady</option>
+            <option value="diurnal">Diurnal</option>
+            <option value="flash">Flash Crowd</option>
+            <option value="ramp">Ramp Up</option>
+        </select>
+    </div>
+    <div class="group">
+        <button class="btn-yellow btn-sm" id="btn-burst" onclick="toggleBurst()">⚡ Burst</button>
+    </div>
+    <div class="group" style="margin-left:auto">
+        <button class="btn-blue btn-sm" onclick="autoLayout()" title="Auto-arrange nodes">⭐ Tidy</button>
+        <button class="btn-gray btn-sm" onclick="saveScenario()" title="Save current state as JSON">💾 Save</button>
+        <button class="btn-red btn-sm" onclick="clearCanvas()">🗑 Clear All</button>
+    </div>
+</div>
+
+<!-- Metrics -->
+<div class="metrics-bar">
+    <div class="metric"><span class="val" id="m-tick">0</span><span class="lbl">Tick</span></div>
+    <div class="metric"><span class="val" id="m-throughput">0</span><span class="lbl">Processed/s</span></div>
+    <div class="metric"><span class="val" id="m-dropped">0</span><span class="lbl">Dropped</span></div>
+    <div class="metric"><span class="val" id="m-avg-latency">0</span><span class="lbl">Avg Latency (ms)</span></div>
+    <div class="metric"><span class="val" id="m-max-latency">0</span><span class="lbl">Max Latency (ms)</span></div>
+    <div class="metric" id="m-burst" style="display:none"><span class="val" style="color:#ef4444">⚡ BURST</span></div>
+    <div class="metric" id="m-retries" style="display:none"><span class="val" style="color:#f97316" id="m-retries-val">0</span><span class="lbl">Retries</span></div>
+</div>
+
+<!-- Diagnostics -->
+<div class="metrics-bar" id="diagnostics-bar" style="display:none;border-top:1px solid #2563eb33;background:#1e293b">
+    <div style="color:#64748b;font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em">Diagnostics</div>
+    <div id="diag-items" style="display:flex;gap:1rem;flex-wrap:wrap;font-size:.78rem"></div>
+</div>
+
+<script>
+// ─── Constants ───────────────────────────────────────────────────────
+const NODE_W = 160, NODE_H = 80, PORT_R = 7;
+const COLORS = {
+    api_gateway:    {bg:'#5b21b6',border:'#8b5cf6',text:'#ede9fe',icon:'🌐'},
+    load_balancer:  {bg:'#0c4a6e',border:'#38bdf8',text:'#e0f2fe',icon:'⚖️'},
+    app_service:    {bg:'#064e3b',border:'#34d399',text:'#d1fae5',icon:'⚙️'},
+    database:       {bg:'#7c2d12',border:'#f97316',text:'#ffedd5',icon:'🗄️'},
+    cache:          {bg:'#713f12',border:'#facc15',text:'#fef9c3',icon:'⚡'},
+    queue:          {bg:'#831843',border:'#f472b6',text:'#fce7f3',icon:'📨'},
+    worker:         {bg:'#4c1d95',border:'#a78bfa',text:'#ede9fe',icon:'👷'},
+    cdn:            {bg:'#115e59',border:'#2dd4bf',text:'#ccfbf1',icon:'🌍'},
+    message_broker: {bg:'#7c2d12',border:'#fb923c',text:'#ffedd5',icon:'📡'},
+};
+const DEFAULTS = {
+    api_gateway:    {capacity:1000, base_latency:2,  queue_limit:500},
+    load_balancer:  {capacity:5000, base_latency:1,  queue_limit:2000},
+    app_service:    {capacity:300,  base_latency:15, queue_limit:200},
+    database:       {capacity:100,  base_latency:30, queue_limit:50},
+    cache:          {capacity:500,  base_latency:3,  queue_limit:300, cache_hit_rate:0.8},
+    queue:          {capacity:2000, base_latency:2,  queue_limit:5000, drain_rate:40},
+    worker:         {capacity:100,  base_latency:20, queue_limit:50},
+    cdn:            {capacity:5000, base_latency:1,  queue_limit:2000, cache_hit_rate:0.9},
+    message_broker: {capacity:3000, base_latency:3,  queue_limit:10000},
+};
+const STATUS_COLORS = {healthy:'#22c55e', stressed:'#eab308', overloaded:'#ef4444'};
+const TICKS_PER_SEC = 10;
+
+// ─── State ───────────────────────────────────────────────────────────
+let nodes = [], edges = [];
+let nextId = 1;
+let running = false, burstMode = false, burstEnd = 0;
+let autoBurst = null; // {interval, duration, multiplier} in ticks
+let tick = 0, totalProcessed = 0, totalDropped = 0;
+let latencySum = 0, latencyCount = 0, maxLatency = 0;
+let simInterval = null;
+let trafficRate = 100; // req/s
+let loadProfile = 'steady'; // steady, diurnal, flash, ramp
+let totalRetries = 0;
+let topoOrder = [];
+let prevRunHadOverload = false; // track if previous run saw overloaded nodes
+let hadOverloadThisRun = false;  // track if current run has seen overload
+let successShown = false;       // prevent repeated banners in same run
+
+// Interaction state
+let draggingNew = null;     // {type, x, y} — dragging from palette
+let draggingNode = null;    // node being moved
+let dragOffset = {x:0,y:0};
+let connectingFrom = null;  // node id (output port clicked)
+let hoverNode = null;
+let hoverEdge = null;       // edge index being hovered
+let selectedNode = null;
+let selectedEdge = -1;
+let panX = 0, panY = 0;
+let currentScenarioKey = null; // track loaded scenario for reload
+
+// Undo stack
+const undoStack = [];
+const MAX_UNDO = 50;
+function pushUndo() {
+    undoStack.push({
+        nodes: nodes.map(n => ({...n, config:{...n.config}, state:{...n.state}})),
+        edges: edges.map(e => ({...e})),
+        nextId
+    });
+    if (undoStack.length > MAX_UNDO) undoStack.shift();
+    document.getElementById('btn-undo').disabled = false;
+}
+function undo() {
+    if (!undoStack.length) return;
+    const snap = undoStack.pop();
+    nodes = snap.nodes;
+    edges = snap.edges;
+    nextId = snap.nextId;
+    selectedNode = null;
+    hideNodeEditor();
+    buildTopoOrder();
+    draw();
+    document.getElementById('btn-undo').disabled = undoStack.length === 0;
+}
+
+// Canvas
+const canvasEl = document.getElementById('canvas');
+const ctx = canvasEl.getContext('2d');
+const canvasArea = document.getElementById('canvas-area');
+const tooltip = document.getElementById('tooltip');
+const instrEl = document.getElementById('instructions');
+
+// ─── Helpers ─────────────────────────────────────────────────────────
+function resize() {
+    const r = canvasArea.getBoundingClientRect();
+    canvasEl.width = r.width * devicePixelRatio;
+    canvasEl.height = r.height * devicePixelRatio;
+    canvasEl.style.width = r.width + 'px';
+    canvasEl.style.height = r.height + 'px';
+    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    draw();
+}
+window.addEventListener('resize', resize);
+setTimeout(resize, 0);
+
+function nodeById(id) { return nodes.find(n => n.id === id); }
+
+function outPort(n) { return {x: n.x + NODE_W, y: n.y + NODE_H / 2}; }
+function inPort(n)  { return {x: n.x, y: n.y + NODE_H / 2}; }
+
+function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+function nodeAt(mx, my) {
+    for (let i = nodes.length - 1; i >= 0; i--) {
+        const n = nodes[i];
+        if (mx >= n.x && mx <= n.x + NODE_W && my >= n.y && my <= n.y + NODE_H) return n;
+    }
+    return null;
+}
+
+function portAt(mx, my) {
+    for (const n of nodes) {
+        if (dist({x:mx,y:my}, outPort(n)) < PORT_R + 4) return {node:n, type:'out'};
+        if (dist({x:mx,y:my}, inPort(n)) < PORT_R + 4)  return {node:n, type:'in'};
+    }
+    return null;
+}
+
+function buildTopoOrder() {
+    const inDeg = {}, adj = {};
+    nodes.forEach(n => { inDeg[n.id] = 0; adj[n.id] = []; });
+    edges.forEach(e => { inDeg[e.target]++; adj[e.source].push(e.target); });
+    const queue = nodes.filter(n => inDeg[n.id] === 0).map(n => n.id);
+    const order = [];
+    while (queue.length) {
+        const id = queue.shift();
+        order.push(id);
+        for (const t of adj[id]) { if (--inDeg[t] === 0) queue.push(t); }
+    }
+    topoOrder = order;
+}
+
+function createNode(type, x, y, skipUndo) {
+    if (!skipUndo) pushUndo();
+    const d = DEFAULTS[type];
+    const n = {
+        id: nextId++,
+        type,
+        label: type.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase()),
+        x, y,
+        config: {...d},
+        state: {current_load:0, queue_size:0, latency:0, status:'healthy', incoming:0, processed:0, dropped:0, instances:1, auto_scale:false, lb_enabled:(type === 'load_balancer'), lb_strategy:'round_robin', lb_rr_idx:0, partitioned:false, hot_partition:false, hot_shard:false, consistent_hashing:false, rate_limit:0, circuit_breaker:false, cb_open:false}
+    };
+    nodes.push(n);
+    buildTopoOrder();
+    instrEl.classList.add('hidden');
+    return n;
+}
+
+function addEdge(srcId, tgtId, skipUndo, label, ratio) {
+    if (srcId === tgtId) return;
+    if (edges.find(e => e.source === srcId && e.target === tgtId)) return;
+    if (!skipUndo) pushUndo();
+    edges.push({source: srcId, target: tgtId, label: label || '', ratio: ratio || 0});
+    buildTopoOrder();
+}
+
+function removeNode(id) {
+    pushUndo();
+    nodes = nodes.filter(n => n.id !== id);
+    edges = edges.filter(e => e.source !== id && e.target !== id);
+    if (selectedNode && selectedNode.id === id) selectedNode = null;
+    buildTopoOrder();
+}
+
+function removeEdge(idx) {
+    if (idx < 0 || idx >= edges.length) return;
+    pushUndo();
+    edges.splice(idx, 1);
+    buildTopoOrder();
+}
+
+// ─── Edge hit-testing ────────────────────────────────────────────────
+function edgeAt(mx, my) {
+    const THRESHOLD = 8;
+    for (let i = 0; i < edges.length; i++) {
+        const e = edges[i];
+        const src = nodeById(e.source), tgt = nodeById(e.target);
+        if (!src || !tgt) continue;
+        const op = outPort(src), ip = inPort(tgt);
+        const midX = (op.x + ip.x) / 2;
+        // Sample the bezier curve and find min distance
+        const STEPS = 30;
+        for (let s = 0; s <= STEPS; s++) {
+            const t = s / STEPS;
+            const tt = 1-t, t2=t*t, tt2=tt*tt, t3=t2*t, tt3=tt2*tt;
+            const px = tt3*op.x + 3*tt2*t*midX + 3*tt*t2*midX + t3*ip.x;
+            const py = tt3*op.y + 3*tt2*t*op.y + 3*tt*t2*ip.y + t3*ip.y;
+            if (Math.hypot(mx-px, my-py) < THRESHOLD) return i;
+        }
+    }
+    return -1;
+}
+
+// ─── Drawing ─────────────────────────────────────────────────────────
+function draw() {
+    const W = canvasEl.width / devicePixelRatio;
+    const H = canvasEl.height / devicePixelRatio;
+    ctx.clearRect(0, 0, W, H);
+
+    // Grid
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1;
+    for (let x = panX % 40; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = panY % 40; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    // Edges
+    for (let ei = 0; ei < edges.length; ei++) {
+        const e = edges[ei];
+        const src = nodeById(e.source), tgt = nodeById(e.target);
+        if (!src || !tgt) continue;
+        const op = outPort(src), ip = inPort(tgt);
+        const midX = (op.x + ip.x) / 2;
+        const isHoverEdge = (hoverEdge === ei);
+        const isSelectedEdge = (selectedEdge === ei);
+
+        // Animated flow particles
+        ctx.strokeStyle = isSelectedEdge ? '#60a5fa' : isHoverEdge ? '#ef4444' : '#334155';
+        ctx.lineWidth = (isSelectedEdge || isHoverEdge) ? 3 : 2;
+        ctx.beginPath();
+        ctx.moveTo(op.x, op.y);
+        ctx.bezierCurveTo(midX, op.y, midX, ip.y, ip.x, ip.y);
+        ctx.stroke();
+
+        if (running && src.state.processed > 0) {
+            const flow = Math.min(1, src.state.current_load / (src.config.capacity || 1));
+            const particleCount = Math.max(1, Math.floor(flow * 5));
+            const t0 = (tick % 20) / 20;
+            for (let p = 0; p < particleCount; p++) {
+                const t = (t0 + p / particleCount) % 1;
+                const tt = 1 - t, t2 = t * t, tt2 = tt * tt, t3 = t2 * t, tt3 = tt2 * tt;
+                const px = tt3*op.x + 3*tt2*t*midX + 3*tt*t2*midX + t3*ip.x;
+                const py = tt3*op.y + 3*tt2*t*op.y + 3*tt*t2*ip.y + t3*ip.y;
+                ctx.beginPath();
+                ctx.arc(px, py, 3, 0, Math.PI * 2);
+                const pColor = src.state.status === 'overloaded' ? '#ef4444' :
+                               src.state.status === 'stressed' ? '#eab308' : '#38bdf8';
+                ctx.fillStyle = pColor;
+                ctx.globalAlpha = 0.8;
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        // Arrow head
+        const angle = Math.atan2(ip.y - op.y, ip.x - op.x);
+        const ax = ip.x - 8 * Math.cos(angle), ay = ip.y - 8 * Math.sin(angle);
+        ctx.fillStyle = isHoverEdge ? '#ef4444' : '#475569';
+        ctx.beginPath();
+        ctx.moveTo(ip.x, ip.y);
+        ctx.lineTo(ax - 5*Math.cos(angle - Math.PI/6), ay - 5*Math.sin(angle - Math.PI/6));
+        ctx.lineTo(ax - 5*Math.cos(angle + Math.PI/6), ay - 5*Math.sin(angle + Math.PI/6));
+        ctx.fill();
+
+        // Edge label + ratio
+        if (e.label || e.ratio) {
+            const lt = 0.35, ltt = 1-lt;
+            const lx = ltt*ltt*ltt*op.x + 3*ltt*ltt*lt*midX + 3*ltt*lt*lt*midX + lt*lt*lt*ip.x;
+            const ly = ltt*ltt*ltt*op.y + 3*ltt*ltt*lt*op.y + 3*ltt*lt*lt*ip.y + lt*lt*lt*ip.y;
+            ctx.font = '600 9px -apple-system, sans-serif';
+            ctx.textAlign = 'center';
+            let edgeText = e.label || '';
+            if (e.ratio) edgeText = (edgeText ? edgeText + ' ' : '') + Math.round(e.ratio*100) + '%';
+            const labelColor = (e.label === 'writes') ? '#f472b6' : (e.label === 'reads') ? '#38bdf8' : '#94a3b8';
+            ctx.fillStyle = '#0f172a';
+            const tw = ctx.measureText(edgeText).width + 8;
+            ctx.fillRect(lx - tw/2, ly - 14, tw, 14);
+            ctx.fillStyle = labelColor;
+            ctx.fillText(edgeText, lx, ly - 4);
+        }
+
+    }
+
+    // Connection in progress
+    if (connectingFrom) {
+        const src = nodeById(connectingFrom);
+        if (src && connectMousePos) {
+            const op = outPort(src);
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.moveTo(op.x, op.y);
+            ctx.lineTo(connectMousePos.x, connectMousePos.y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+    }
+
+    // Nodes
+    for (const n of nodes) {
+        const c = COLORS[n.type];
+        const isSelected = selectedNode && selectedNode.id === n.id;
+        const isHover = hoverNode && hoverNode.id === n.id;
+
+        // Shadow
+        ctx.shadowColor = 'rgba(0,0,0,0.3)';
+        ctx.shadowBlur = isHover ? 12 : 6;
+        ctx.shadowOffsetY = 2;
+
+        // Body
+        ctx.fillStyle = c.bg;
+        ctx.strokeStyle = isSelected ? '#fff' : c.border;
+        ctx.lineWidth = isSelected ? 2.5 : 1.5;
+        roundRect(ctx, n.x, n.y, NODE_W, NODE_H, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+
+        // Status indicator bar at top
+        const statusColor = STATUS_COLORS[n.state.status] || STATUS_COLORS.healthy;
+        ctx.fillStyle = statusColor;
+        roundRectTop(ctx, n.x + 1, n.y + 1, NODE_W - 2, 4, 10);
+        ctx.fill();
+
+        // Icon + label
+        ctx.fillStyle = c.text;
+        ctx.font = '600 12px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        let nodeLabel = c.icon + ' ' + n.label;
+        if (n.state.lb_enabled && n.type !== 'load_balancer') nodeLabel += ' +LB';
+        ctx.fillText(nodeLabel, n.x + NODE_W / 2, n.y + 24);
+
+        // Load bar
+        const hotPenaltyDraw = (n.state.hot_partition && !n.state.partitioned) || (n.state.hot_shard && !n.state.consistent_hashing);
+        const effCapDraw = n.config.capacity * (n.state.instances || 1) * (hotPenaltyDraw ? 0.3 : 1);
+        const loadPct = Math.min(1, n.state.current_load / Math.max(1, effCapDraw));
+        const barX = n.x + 12, barY = n.y + 34, barW = NODE_W - 24, barH = 8;
+        ctx.fillStyle = '#0f172a';
+        roundRect(ctx, barX, barY, barW, barH, 4);
+        ctx.fill();
+        const fillColor = loadPct > 0.95 ? '#ef4444' : loadPct > 0.7 ? '#eab308' : '#22c55e';
+        ctx.fillStyle = fillColor;
+        if (loadPct > 0) {
+            roundRect(ctx, barX, barY, Math.max(4, barW * loadPct), barH, 4);
+            ctx.fill();
+        }
+
+        // Stats text
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '10px -apple-system, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(`Q: ${n.state.queue_size}`, n.x + 12, n.y + 58);
+        ctx.textAlign = 'center';
+        ctx.fillText(`${Math.round(loadPct*100)}%`, n.x + NODE_W/2, n.y + 58);
+        ctx.textAlign = 'right';
+        ctx.fillText(`${Math.round(n.state.latency)}ms`, n.x + NODE_W - 12, n.y + 58);
+
+        // Capacity label
+        ctx.fillStyle = '#64748b';
+        ctx.font = '9px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        const effCap = n.config.capacity * (n.state.instances || 1) * (hotPenaltyDraw ? 0.3 : 1);
+        let capLabel = `cap: ${Math.round(effCap)}/s`;
+        if (n.type === 'queue' && n.config.drain_rate) {
+            capLabel = `drain: ${n.config.drain_rate}/s`;
+        }
+        ctx.fillText(capLabel, n.x + NODE_W/2, n.y + NODE_H - 6);
+
+        // Instance/shard badge (top-right corner)
+        if (n.state.instances > 1 || n.state.auto_scale) {
+            const bx = n.x + NODE_W - 18, by = n.y - 6;
+            ctx.beginPath();
+            ctx.arc(bx, by, 12, 0, Math.PI * 2);
+            ctx.fillStyle = n.state.auto_scale ? '#2563eb' : '#475569';
+            ctx.fill();
+            ctx.strokeStyle = n.state.auto_scale ? '#60a5fa' : '#64748b';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 10px -apple-system, sans-serif';
+            ctx.textAlign = 'center';
+            const badgeLabel = isShardable(n) ? n.state.instances + '⚡' : '×' + n.state.instances;
+            ctx.fillText(badgeLabel, bx, by + 4);
+        }
+
+        // Hot partition/shard warning — animated pulse
+        const hasHotIssue = (n.state.hot_partition && !n.state.partitioned) || (n.state.hot_shard && !n.state.consistent_hashing);
+        if (hasHotIssue) {
+            const pulse = Math.sin(tick * 0.3) * 0.5 + 0.5; // 0..1 oscillation
+            // Pulsing glow behind the whole node
+            ctx.save();
+            ctx.shadowColor = `rgba(239,68,68,${0.3 + pulse * 0.5})`;
+            ctx.shadowBlur = 10 + pulse * 15;
+            ctx.strokeStyle = `rgba(239,68,68,${0.4 + pulse * 0.6})`;
+            ctx.lineWidth = 2;
+            roundRect(ctx, n.x - 3, n.y - 3, NODE_W + 6, NODE_H + 6, 12);
+            ctx.stroke();
+            ctx.restore();
+            // Badge
+            const bx2 = n.x + 14, by2 = n.y - 8;
+            const badgeR = 11 + pulse * 3;
+            ctx.beginPath();
+            ctx.arc(bx2, by2, badgeR, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(153,27,27,${0.7 + pulse * 0.3})`;
+            ctx.fill();
+            ctx.fillStyle = '#fca5a5';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('🔥', bx2, by2 + 5);
+        }
+
+        // Ports
+        const ip = inPort(n), op = outPort(n);
+        // Input port
+        ctx.beginPath();
+        ctx.arc(ip.x, ip.y, PORT_R, 0, Math.PI * 2);
+        ctx.fillStyle = connectingFrom ? '#38bdf8' : '#475569';
+        ctx.fill();
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        // Output port
+        ctx.beginPath();
+        ctx.arc(op.x, op.y, PORT_R, 0, Math.PI * 2);
+        ctx.fillStyle = '#475569';
+        ctx.fill();
+        ctx.stroke();
+        // Port arrows
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('◂', ip.x, ip.y + 4);
+        ctx.fillText('▸', op.x, op.y + 4);
+    }
+
+    // Dragging new node preview
+    if (draggingNew) {
+        const c = COLORS[draggingNew.type];
+        ctx.globalAlpha = 0.5;
+        ctx.fillStyle = c.bg;
+        ctx.strokeStyle = c.border;
+        ctx.lineWidth = 1.5;
+        roundRect(ctx, draggingNew.x - NODE_W/2, draggingNew.y - NODE_H/2, NODE_W, NODE_H, 10);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = c.text;
+        ctx.font = '600 12px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(c.icon + ' ' + draggingNew.type.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase()), draggingNew.x, draggingNew.y + 4);
+        ctx.globalAlpha = 1;
+    }
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+}
+
+function roundRectTop(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + h);
+    ctx.lineTo(x, y + h);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+}
+
+// ─── Canvas Interaction ──────────────────────────────────────────────
+let connectMousePos = null;
+
+canvasEl.addEventListener('mousedown', e => {
+    if (e.button !== 0) return; // Only handle left-click
+    hideCtxMenu();
+    const rect = canvasEl.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+
+    // Check port click first
+    const p = portAt(mx, my);
+    if (p && p.type === 'out') {
+        connectingFrom = p.node.id;
+        connectMousePos = {x: mx, y: my};
+        return;
+    }
+    if (p && p.type === 'in' && connectingFrom) {
+        addEdge(connectingFrom, p.node.id);
+        connectingFrom = null;
+        connectMousePos = null;
+        draw();
+        return;
+    }
+
+    // If connecting, clicking anywhere on a node completes the connection
+    const n = nodeAt(mx, my);
+    if (connectingFrom && n && n.id !== connectingFrom) {
+        addEdge(connectingFrom, n.id);
+        connectingFrom = null;
+        connectMousePos = null;
+        draw();
+        return;
+    }
+
+    // Node click
+    if (n) {
+        connectingFrom = null;
+        connectMousePos = null;
+        draggingNode = n;
+        dragOffset = {x: mx - n.x, y: my - n.y};
+        selectedNode = n;
+        showNodeEditor(n);
+        draw();
+        return;
+    }
+
+    // Edge click — select it
+    const ei = edgeAt(mx, my);
+    if (ei >= 0) {
+        selectedEdge = ei;
+        selectedNode = null;
+        hideNodeEditor();
+        draw();
+        return;
+    }
+
+    // Click on empty space
+    connectingFrom = null;
+    connectMousePos = null;
+    selectedNode = null;
+    selectedEdge = -1;
+    hideNodeEditor();
+    draw();
+});
+
+canvasEl.addEventListener('mousemove', e => {
+    const rect = canvasEl.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+
+    if (draggingNode) {
+        draggingNode.x = mx - dragOffset.x;
+        draggingNode.y = my - dragOffset.y;
+        draw();
+        return;
+    }
+
+    if (connectingFrom) {
+        connectMousePos = {x: mx, y: my};
+        draw();
+        return;
+    }
+
+    if (draggingNew) {
+        draggingNew.x = mx;
+        draggingNew.y = my;
+        draw();
+        return;
+    }
+
+    // Hover — nodes and edges
+    const n = nodeAt(mx, my);
+    const ei = n ? -1 : edgeAt(mx, my);
+    const changed = (n !== hoverNode) || (ei !== hoverEdge);
+    hoverNode = n;
+    hoverEdge = ei;
+    if (changed) draw();
+    canvasEl.style.cursor = (n || ei >= 0) ? 'pointer' : 'default';
+    if (n) {
+        showTooltip(n, e.clientX, e.clientY);
+    } else if (ei >= 0) {
+        showEdgeTooltip(edges[ei], e.clientX, e.clientY);
+    } else {
+        tooltip.style.display = 'none';
+    }
+});
+
+canvasEl.addEventListener('mouseup', e => {
+    const rect = canvasEl.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+
+    if (draggingNew) {
+        createNode(draggingNew.type, mx - NODE_W/2, my - NODE_H/2);
+        draggingNew = null;
+        draw();
+        return;
+    }
+
+    if (draggingNode) {
+        draggingNode = null;
+        return;
+    }
+
+    // Finish connection on node body or input port
+    if (connectingFrom) {
+        const n = nodeAt(mx, my);
+        if (n && n.id !== connectingFrom) {
+            addEdge(connectingFrom, n.id);
+        }
+        connectingFrom = null;
+        connectMousePos = null;
+        draw();
+    }
+});
+
+canvasEl.addEventListener('mouseleave', () => {
+    if (draggingNew) { draggingNew = null; draw(); }
+    tooltip.style.display = 'none';
+    hoverNode = null;
+    hoverEdge = null;
+    canvasEl.style.cursor = 'default';
+});
+
+// ─── Context Menu ────────────────────────────────────────────────────
+const ctxMenu = document.getElementById('ctx-menu');
+let ctxTarget = null; // {type:'node',id} or {type:'edge',idx}
+
+function showCtxMenu(cx, cy, items) {
+    const area = canvasArea.getBoundingClientRect();
+    let html = '';
+    items.forEach(item => {
+        if (item.sep) { html += '<div class="ctx-sep"></div>'; return; }
+        const cls = item.danger ? 'ctx-item danger' : 'ctx-item';
+        html += `<div class="${cls}" data-action="${item.action}">${item.icon||''} ${item.label}</div>`;
+    });
+    ctxMenu.innerHTML = html;
+    // Position
+    let tx = cx - area.left, ty = cy - area.top;
+    ctxMenu.style.display = 'block';
+    // Clamp to canvas bounds
+    const mw = ctxMenu.offsetWidth, mh = ctxMenu.offsetHeight;
+    if (tx + mw > area.width) tx = area.width - mw - 4;
+    if (ty + mh > area.height) ty = area.height - mh - 4;
+    ctxMenu.style.left = Math.max(2, tx) + 'px';
+    ctxMenu.style.top = Math.max(2, ty) + 'px';
+    // Bind clicks
+    ctxMenu.querySelectorAll('.ctx-item').forEach(el => {
+        el.addEventListener('mousedown', ev => {
+            ev.stopPropagation();
+            handleCtxAction(el.dataset.action);
+            hideCtxMenu();
+        });
+    });
+}
+
+function hideCtxMenu() {
+    ctxMenu.style.display = 'none';
+    ctxTarget = null;
+}
+
+function handleCtxAction(action) {
+    if (!ctxTarget) return;
+    if (action === 'delete') {
+        if (ctxTarget.type === 'node') { removeNode(ctxTarget.id); }
+        if (ctxTarget.type === 'edge') { removeEdge(ctxTarget.idx); hoverEdge = null; }
+        draw();
+    }
+    if (action === 'autoscale') {
+        if (ctxTarget.type !== 'node') return;
+        const n = nodeById(ctxTarget.id);
+        if (!n) return;
+        pushUndo();
+        n.state.auto_scale = !n.state.auto_scale;
+        if (n.state.auto_scale && n.state.instances < 1) n.state.instances = 1;
+        draw();
+    }
+    if (action === 'toggle_lb') {
+        if (ctxTarget.type !== 'node') return;
+        const n = nodeById(ctxTarget.id);
+        if (!n) return;
+        pushUndo();
+        n.state.lb_enabled = !n.state.lb_enabled;
+        draw();
+    }
+    if (action.startsWith('lb_strat_')) {
+        if (ctxTarget.type !== 'node') return;
+        const n = nodeById(ctxTarget.id);
+        if (!n) return;
+        pushUndo();
+        n.state.lb_strategy = action.replace('lb_strat_', '');
+        draw();
+    }
+    if (action === 'toggle_partition') {
+        if (ctxTarget.type !== 'node') return;
+        const n = nodeById(ctxTarget.id);
+        if (!n) return;
+        pushUndo();
+        n.state.partitioned = !n.state.partitioned;
+        draw();
+    }
+    if (action === 'toggle_consistent_hashing') {
+        if (ctxTarget.type !== 'node') return;
+        const n = nodeById(ctxTarget.id);
+        if (!n) return;
+        pushUndo();
+        n.state.consistent_hashing = !n.state.consistent_hashing;
+        draw();
+    }
+    if (action.startsWith('edge_label_')) {
+        if (ctxTarget.type !== 'edge') return;
+        const e = edges[ctxTarget.idx];
+        if (!e) return;
+        pushUndo();
+        e.label = action.replace('edge_label_', '');
+        draw();
+    }
+    if (action.startsWith('edge_ratio_')) {
+        if (ctxTarget.type !== 'edge') return;
+        const e = edges[ctxTarget.idx];
+        if (!e) return;
+        pushUndo();
+        const newRatio = parseFloat(action.replace('edge_ratio_', ''));
+        e.ratio = newRatio;
+        // Auto-adjust sibling edges from the same source
+        if (newRatio > 0) {
+            const siblings = edges.filter(other => other.source === e.source && other !== e);
+            if (siblings.length > 0) {
+                const remainder = Math.max(0, 1 - newRatio);
+                const perSibling = remainder / siblings.length;
+                siblings.forEach(s => { s.ratio = Math.round(perSibling * 100) / 100; });
+            }
+        }
+        draw();
+    }
+    if (action.startsWith('rate_limit_')) {
+        if (ctxTarget.type !== 'node') return;
+        const n = nodeById(ctxTarget.id);
+        if (!n) return;
+        pushUndo();
+        n.state.rate_limit = parseInt(action.replace('rate_limit_', ''));
+        draw();
+    }
+    if (action === 'toggle_circuit_breaker') {
+        if (ctxTarget.type !== 'node') return;
+        const n = nodeById(ctxTarget.id);
+        if (!n) return;
+        pushUndo();
+        n.state.circuit_breaker = !n.state.circuit_breaker;
+        n.state.cb_open = false;
+        draw();
+    }
+}
+
+// Close context menu on click elsewhere
+document.addEventListener('mousedown', e => {
+    if (!ctxMenu.contains(e.target)) hideCtxMenu();
+});
+
+canvasEl.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    const rect = canvasEl.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    const n = nodeAt(mx, my);
+    if (n) {
+        ctxTarget = {type:'node', id:n.id};
+        const shardable = isShardable(n);
+        const asLabel = n.state.auto_scale
+            ? (shardable ? 'Disable Auto-Shard' : 'Disable Auto-Scale')
+            : (shardable ? 'Enable Auto-Shard' : 'Enable Auto-Scale');
+        const asIcon = n.state.auto_scale ? '🔴' : (shardable ? '⚡' : '🟢');
+        const items = [
+            {icon:asIcon, label:asLabel, action:'autoscale'},
+        ];
+        // Partitioning for database nodes
+        if (n.type === 'database') {
+            if (n.state.hot_partition) {
+                const pLabel = n.state.partitioned ? 'Disable Partitioning' : 'Enable Partitioning';
+                const pIcon = n.state.partitioned ? '📊 ✕' : '📊';
+                items.push({icon:pIcon, label:pLabel, action:'toggle_partition'});
+            }
+        }
+        // Consistent hashing for cache nodes
+        if (n.type === 'cache') {
+            if (n.state.hot_shard) {
+                const chLabel = n.state.consistent_hashing ? 'Disable Consistent Hashing' : 'Enable Consistent Hashing';
+                const chIcon = n.state.consistent_hashing ? '🔵 ✕' : '🔵';
+                items.push({icon:chIcon, label:chLabel, action:'toggle_consistent_hashing'});
+            }
+        }
+        // LB toggle for API Gateway (LB nodes always have it)
+        if (n.type === 'api_gateway') {
+            const lbLabel = n.state.lb_enabled ? 'Disable Load Balancer' : 'Enable Load Balancer';
+            const lbIcon = n.state.lb_enabled ? '⚖️ ✕' : '⚖️';
+            items.push({icon:lbIcon, label:lbLabel, action:'toggle_lb'});
+        }
+        // Rate limiter for API Gateway and CDN
+        if (n.type === 'api_gateway' || n.type === 'cdn') {
+            if (n.state.rate_limit > 0) {
+                items.push({icon:'🚦 ✕', label:'Disable Rate Limit (' + n.state.rate_limit + '/s)', action:'rate_limit_0'});
+            } else {
+                items.push({sep:true});
+                items.push({icon:'🚦', label:'Rate Limit: 100/s', action:'rate_limit_100'});
+                items.push({icon:'🚦', label:'Rate Limit: 200/s', action:'rate_limit_200'});
+                items.push({icon:'🚦', label:'Rate Limit: 500/s', action:'rate_limit_500'});
+            }
+        }
+        // Circuit breaker for app_service and worker
+        if (n.type === 'app_service' || n.type === 'worker') {
+            const cbLabel = n.state.circuit_breaker ? 'Disable Circuit Breaker' : 'Enable Circuit Breaker';
+            const cbIcon = n.state.circuit_breaker ? (n.state.cb_open ? '🟡 OPEN' : '🟢') : '⚠️';
+            items.push({icon:cbIcon, label:cbLabel, action:'toggle_circuit_breaker'});
+        }
+        // Strategy picker for LB nodes or LB-enabled nodes
+        if (n.type === 'load_balancer' || n.state.lb_enabled) {
+            items.push({sep:true});
+            for (const [key, label] of Object.entries(LB_STRATEGIES)) {
+                const active = n.state.lb_strategy === key ? ' ✓' : '';
+                items.push({icon:'', label: label + active, action:'lb_strat_' + key});
+            }
+        }
+        items.push({sep:true});
+        items.push({icon:'🗑', label:'Delete', action:'delete', danger:true});
+        showCtxMenu(e.clientX, e.clientY, items);
+        return;
+    }
+    const ei = edgeAt(mx, my);
+    if (ei >= 0) {
+        ctxTarget = {type:'edge', idx:ei};
+        const curLabel = edges[ei].label || '';
+        const curRatio = edges[ei].ratio || 0;
+        showCtxMenu(e.clientX, e.clientY, [
+            {icon:'', label:'Label: reads' + (curLabel==='reads'?' ✓':''), action:'edge_label_reads'},
+            {icon:'', label:'Label: writes' + (curLabel==='writes'?' ✓':''), action:'edge_label_writes'},
+            {icon:'', label:'Label: none' + (curLabel===''?' ✓':''), action:'edge_label_'},
+            {sep:true},
+            {icon:'', label:'Ratio: 20%' + (curRatio===0.2?' ✓':''), action:'edge_ratio_0.2'},
+            {icon:'', label:'Ratio: 50%' + (curRatio===0.5?' ✓':''), action:'edge_ratio_0.5'},
+            {icon:'', label:'Ratio: 80%' + (curRatio===0.8?' ✓':''), action:'edge_ratio_0.8'},
+            {icon:'', label:'Ratio: auto (even)' + (curRatio===0?' ✓':''), action:'edge_ratio_0'},
+            {sep:true},
+            {icon:'✂', label:'Delete Connection', action:'delete', danger:true}
+        ]);
+        return;
+    }
+});
+
+// Keyboard
+document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (e.code === 'Space') { e.preventDefault(); toggleSim(); }
+    if (e.code === 'KeyR') resetSim();
+    if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undo(); }
+    if (e.code === 'Delete' || e.code === 'Backspace') {
+        if (selectedEdge >= 0) { removeEdge(selectedEdge); selectedEdge = -1; draw(); }
+        else if (selectedNode) { removeNode(selectedNode.id); draw(); }
+        else if (hoverEdge >= 0) { removeEdge(hoverEdge); hoverEdge = null; draw(); }
+        else if (hoverNode) { removeNode(hoverNode.id); hoverNode = null; draw(); }
+    }
+});
+
+// ─── Drag from palette ──────────────────────────────────────────────
+document.querySelectorAll('.palette-item').forEach(el => {
+    el.addEventListener('dragstart', e => {
+        e.dataTransfer.setData('type', el.dataset.type);
+        // Create ghost (hide default)
+        const ghost = document.createElement('div');
+        ghost.style.opacity = '0';
+        document.body.appendChild(ghost);
+        e.dataTransfer.setDragImage(ghost, 0, 0);
+        setTimeout(() => ghost.remove(), 0);
+        draggingNew = {type: el.dataset.type, x: 0, y: 0};
+    });
+    el.addEventListener('dragend', () => {
+        draggingNew = null;
+        draw();
+    });
+});
+
+canvasArea.addEventListener('dragover', e => {
+    e.preventDefault();
+    if (draggingNew) {
+        const rect = canvasEl.getBoundingClientRect();
+        draggingNew.x = e.clientX - rect.left;
+        draggingNew.y = e.clientY - rect.top;
+        draw();
+    }
+});
+
+canvasArea.addEventListener('drop', e => {
+    e.preventDefault();
+    const type = e.dataTransfer.getData('type');
+    if (type && COLORS[type]) {
+        const rect = canvasEl.getBoundingClientRect();
+        const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+        createNode(type, mx - NODE_W/2, my - NODE_H/2);
+    }
+    draggingNew = null;
+    draw();
+});
+
+// ─── Tooltip ─────────────────────────────────────────────────────────
+function showTooltip(n, cx, cy) {
+    const hotPenaltyTT = (n.state.hot_partition && !n.state.partitioned) || (n.state.hot_shard && !n.state.consistent_hashing);
+    const ttEffCap = n.config.capacity * (n.state.instances||1) * (hotPenaltyTT ? 0.3 : 1);
+    const loadPct = Math.round(Math.min(100, n.state.current_load / Math.max(1, ttEffCap) * 100));
+    let html = `<div class="tt-title">${COLORS[n.type].icon} ${n.label}</div>`;
+    html += `<div class="tt-row"><span class="tt-label">Status</span><span class="tt-val" style="color:${STATUS_COLORS[n.state.status]}">${n.state.status}</span></div>`;
+    html += `<div class="tt-row"><span class="tt-label">Load</span><span class="tt-val">${loadPct}% (${Math.round(n.state.current_load)}/${n.config.capacity * (n.state.instances||1)})</span></div>`;
+    html += `<div class="tt-row"><span class="tt-label">Queue</span><span class="tt-val">${n.state.queue_size}/${n.config.queue_limit * (n.state.instances||1)}</span></div>`;
+    html += `<div class="tt-row"><span class="tt-label">Latency</span><span class="tt-val">${Math.round(n.state.latency)} ms</span></div>`;
+    html += `<div class="tt-row"><span class="tt-label">Processed</span><span class="tt-val">${n.state.processed}</span></div>`;
+    html += `<div class="tt-row"><span class="tt-label">Dropped</span><span class="tt-val">${n.state.dropped}</span></div>`;
+    if (n.state.instances > 1 || n.state.auto_scale) {
+        const scaleLabel = isShardable(n) ? 'Shards' : 'Instances';
+        const autoLabel = n.state.auto_scale ? (isShardable(n) ? ' (auto-shard)' : ' (auto)') : '';
+        html += `<div class="tt-row"><span class="tt-label">${scaleLabel}</span><span class="tt-val">${n.state.instances}${autoLabel}</span></div>`;
+    }
+    if (n.type === 'cache' || n.type === 'cdn') {
+        const baseHR = Math.round(n.config.cache_hit_rate*100);
+        const effHR = n.state._effectiveHitRate !== undefined ? Math.round(n.state._effectiveHitRate*100) : baseHR;
+        const hrColor = effHR < baseHR ? '#ef4444' : '#e2e8f0';
+        const hrText = effHR < baseHR ? `${baseHR}% → ${effHR}%` : `${baseHR}%`;
+        html += `<div class="tt-row"><span class="tt-label">Hit Rate</span><span class="tt-val" style="color:${hrColor}">${hrText}</span></div>`;
+    }
+    if (n.type === 'queue' && n.config.drain_rate) {
+        html += `<div class="tt-row"><span class="tt-label">Drain Rate</span><span class="tt-val">${n.config.drain_rate}/s</span></div>`;
+    }
+    if (n.type === 'message_broker') {
+        const fanout = edges.filter(e => e.source === n.id).length;
+        html += `<div class="tt-row"><span class="tt-label">Fan-out</span><span class="tt-val">${fanout} consumers (full copy each)</span></div>`;
+    }
+    if (n.state.rate_limit > 0) {
+        html += `<div class="tt-row"><span class="tt-label">Rate Limit</span><span class="tt-val" style="color:#f472b6">${n.state.rate_limit}/s</span></div>`;
+    }
+    if (n.state.circuit_breaker) {
+        const cbStatus = n.state.cb_open ? 'OPEN (blocking)' : 'CLOSED (passing)';
+        const cbColor = n.state.cb_open ? '#ef4444' : '#22c55e';
+        html += `<div class="tt-row"><span class="tt-label">Circuit Breaker</span><span class="tt-val" style="color:${cbColor}">${cbStatus}</span></div>`;
+    }
+    if (n.state.hot_partition) {
+        const pStatus = n.state.partitioned ? 'Partitioned ✓' : 'Hot partition (30% eff.)';
+        const pColor = n.state.partitioned ? '#22c55e' : '#ef4444';
+        html += `<div class="tt-row"><span class="tt-label">Data</span><span class="tt-val" style="color:${pColor}">${pStatus}</span></div>`;
+    }
+    if (n.state.hot_shard) {
+        const hStatus = n.state.consistent_hashing ? 'Consistent Hashing ✓' : 'Hot shard (30% eff.)';
+        const hColor = n.state.consistent_hashing ? '#22c55e' : '#ef4444';
+        html += `<div class="tt-row"><span class="tt-label">Sharding</span><span class="tt-val" style="color:${hColor}">${hStatus}</span></div>`;
+    }
+    if (n.type === 'load_balancer' || n.state.lb_enabled) {
+        html += `<div class="tt-row"><span class="tt-label">LB Strategy</span><span class="tt-val">${LB_STRATEGIES[n.state.lb_strategy]||n.state.lb_strategy}</span></div>`;
+    }
+    tooltip.innerHTML = html;
+    tooltip.style.display = 'block';
+    // Position
+    const area = canvasArea.getBoundingClientRect();
+    let tx = cx - area.left + 15, ty = cy - area.top - 10;
+    if (tx + 180 > area.width) tx = cx - area.left - 195;
+    if (ty + 200 > area.height) ty = area.height - 210;
+    tooltip.style.left = tx + 'px';
+    tooltip.style.top = Math.max(5, ty) + 'px';
+}
+
+function showEdgeTooltip(e, cx, cy) {
+    const src = nodeById(e.source), tgt = nodeById(e.target);
+    if (!src || !tgt) return;
+    let html = `<div class="tt-title">${COLORS[src.type].icon} ${src.label} → ${COLORS[tgt.type].icon} ${tgt.label}</div>`;
+    if (e.label) html += `<div class="tt-row"><span class="tt-label">Type</span><span class="tt-val">${e.label}</span></div>`;
+    if (e.ratio) html += `<div class="tt-row"><span class="tt-label">Ratio</span><span class="tt-val">${Math.round(e.ratio*100)}%</span></div>`;
+    html += `<div style="margin-top:.4rem;color:#64748b;font-size:.7rem">Click to select · Right-click for options · Del to remove</div>`;
+    tooltip.innerHTML = html;
+    tooltip.style.display = 'block';
+    const area = canvasArea.getBoundingClientRect();
+    let tx = cx - area.left + 15, ty = cy - area.top - 10;
+    if (tx + 180 > area.width) tx = cx - area.left - 195;
+    if (ty + 150 > area.height) ty = area.height - 160;
+    tooltip.style.left = tx + 'px';
+    tooltip.style.top = Math.max(5, ty) + 'px';
+}
+
+// ─── Node Editor (inline) ────────────────────────────────────────────
+let editorEl = null;
+function showNodeEditor(n) {
+    hideNodeEditor();
+    const area = canvasArea.getBoundingClientRect();
+    editorEl = document.createElement('div');
+    editorEl.style.cssText = `position:absolute;top:8px;right:8px;width:200px;background:#1e293b;border:1px solid #475569;border-radius:10px;padding:.75rem;z-index:150;font-size:.8rem;`;
+    editorEl.innerHTML = `
+        <div style="font-weight:700;color:#f1f5f9;margin-bottom:.5rem">${COLORS[n.type].icon} ${n.label}</div>
+        <label style="color:#94a3b8;font-size:.7rem">Capacity (req/s)</label>
+        <input type="number" value="${n.config.capacity}" min="10" max="5000" step="10" data-field="capacity"
+            style="width:100%;background:#0f172a;border:1px solid #334155;color:#e2e8f0;border-radius:4px;padding:.25rem .4rem;margin-bottom:.4rem;font-size:.8rem">
+        <label style="color:#94a3b8;font-size:.7rem">Base Latency (ms)</label>
+        <input type="number" value="${n.config.base_latency}" min="1" max="500" step="1" data-field="base_latency"
+            style="width:100%;background:#0f172a;border:1px solid #334155;color:#e2e8f0;border-radius:4px;padding:.25rem .4rem;margin-bottom:.4rem;font-size:.8rem">
+        <label style="color:#94a3b8;font-size:.7rem">Queue Limit</label>
+        <input type="number" value="${n.config.queue_limit}" min="10" max="5000" step="10" data-field="queue_limit"
+            style="width:100%;background:#0f172a;border:1px solid #334155;color:#e2e8f0;border-radius:4px;padding:.25rem .4rem;margin-bottom:.4rem;font-size:.8rem">
+        ${(n.type === 'cache' || n.type === 'cdn') ? `
+        <label style="color:#94a3b8;font-size:.7rem">Hit Rate</label>
+        <input type="number" value="${n.config.cache_hit_rate}" min="0" max="1" step="0.05" data-field="cache_hit_rate"
+            style="width:100%;background:#0f172a;border:1px solid #334155;color:#e2e8f0;border-radius:4px;padding:.25rem .4rem;margin-bottom:.4rem;font-size:.8rem">
+        ` : ''}
+        ${n.type === 'queue' ? `
+        <label style="color:#94a3b8;font-size:.7rem">Drain Rate (req/s)</label>
+        <input type="number" value="${n.config.drain_rate || 100}" min="5" max="5000" step="10" data-field="drain_rate"
+            style="width:100%;background:#0f172a;border:1px solid #334155;color:#e2e8f0;border-radius:4px;padding:.25rem .4rem;margin-bottom:.4rem;font-size:.8rem">
+        ` : ''}
+    `;
+    canvasArea.appendChild(editorEl);
+
+    // Bind inputs
+    editorEl.querySelectorAll('input').forEach(inp => {
+        inp.addEventListener('input', () => {
+            const val = parseFloat(inp.value);
+            if (!isNaN(val)) n.config[inp.dataset.field] = val;
+        });
+    });
+}
+function hideNodeEditor() {
+    if (editorEl) { editorEl.remove(); editorEl = null; }
+}
+
+// ─── Simulation Engine ──────────────────────────────────────────────
+function jitter(val, pct) { return val * (1 + (Math.random() - 0.5) * 2 * pct); }
+
+function applyLoadProfile(baseRate, t) {
+    switch (loadProfile) {
+        case 'diurnal': return baseRate * (0.4 + 0.6 * Math.sin(t * Math.PI / 300) ** 2);
+        case 'flash':   return (t % 200 < 20) ? baseRate * 8 : baseRate * 0.5;
+        case 'ramp':    return baseRate * Math.min(2, t / 200);
+        default:        return baseRate;
+    }
+}
+
+function simTick() {
+    tick++;
+    // Traffic rate with load profile, manual burst, and auto-burst
+    let rate = applyLoadProfile(trafficRate, tick);
+    if (burstMode && tick < burstEnd) {
+        rate = trafficRate * 5;
+    } else if (autoBurst) {
+        const cycle = tick % autoBurst.interval;
+        if (cycle < autoBurst.duration) {
+            rate = trafficRate * autoBurst.multiplier;
+        }
+    }
+    rate = jitter(rate, 0.08); // ±8% traffic jitter
+    const reqsThisTick = rate / TICKS_PER_SEC;
+
+    // Find entry nodes (no incoming edges)
+    const hasIncoming = new Set(edges.map(e => e.target));
+    const entryNodes = nodes.filter(n => !hasIncoming.has(n.id));
+
+    // Reset incoming for all nodes, then seed entry nodes
+    nodes.forEach(n => { n.state.incoming = 0; });
+    const perEntry = entryNodes.length ? reqsThisTick / entryNodes.length : 0;
+    entryNodes.forEach(n => { n.state.incoming = perEntry; });
+
+    // Inject retries from previous tick (re-enter at entry nodes)
+    if (totalRetries > 0) {
+        const retriesThisTick = totalRetries / TICKS_PER_SEC;
+        entryNodes.forEach(n => { n.state.incoming += retriesThisTick / entryNodes.length; });
+    }
+    let newRetries = 0;
+
+    // Process in topological order
+    for (const id of topoOrder) {
+        const n = nodeById(id);
+        if (!n) continue;
+
+        let incoming = n.state.incoming + n.state.queue_size;
+
+        // Backpressure: if this node's queue is >80% full, signal upstream to throttle
+        const effQueueLimitBP = (n.config.queue_limit || 50) * (n.state.instances || 1);
+        if (n.state.queue_size > effQueueLimitBP * 0.8) {
+            // Reduce incoming from upstream by 50%
+            const inEdges = edges.filter(e => e.target === n.id);
+            // (backpressure is already factored — incoming is what was sent)
+            // Apply throttle to this node's incoming
+            incoming *= 0.5;
+        }
+
+        // Rate limiter: cap incoming traffic
+        if (n.state.rate_limit > 0) {
+            const limit = n.state.rate_limit / TICKS_PER_SEC;
+            if (incoming > limit) {
+                const rateLimited = incoming - limit;
+                n.state.dropped += Math.ceil(rateLimited);
+                totalDropped += Math.ceil(rateLimited);
+                incoming = limit;
+            }
+        }
+
+        const instances = n.state.instances || 1;
+        // Hot partition/shard penalty
+        const hotPenalty = (n.state.hot_partition && !n.state.partitioned) || (n.state.hot_shard && !n.state.consistent_hashing);
+        const partitionMult = hotPenalty ? 0.3 : 1;
+        const effectiveCap = jitter(n.config.capacity * instances * partitionMult, 0.05); // ±5% capacity jitter
+        const capacity = effectiveCap / TICKS_PER_SEC;
+        const processed = Math.min(incoming, capacity);
+        const overflow = incoming - processed;
+
+        // Queue management
+        if (overflow > 0) {
+            const effQueueLimit = n.config.queue_limit * instances;
+            const newQueue = Math.min(overflow, effQueueLimit);
+            const dropped = overflow - newQueue;
+            n.state.queue_size = Math.round(newQueue);
+            if (dropped > 0) {
+                n.state.dropped += Math.ceil(dropped);
+                totalDropped += Math.ceil(dropped);
+                // Retry: 30% of dropped requests retry
+                newRetries += Math.ceil(dropped * 0.3);
+            }
+        } else {
+            n.state.queue_size = Math.max(0, Math.round(n.state.queue_size - (capacity - incoming) * 0.5));
+        }
+
+        // Latency: base + queue pressure + jitter
+        const effQueueLimit = n.config.queue_limit * instances;
+        const queuePressure = n.state.queue_size / Math.max(1, effQueueLimit);
+        n.state.latency = jitter(n.config.base_latency * (1 + queuePressure * 3 + queuePressure * queuePressure * 10), 0.1);
+
+        // Load
+        n.state.current_load = Math.round(processed * TICKS_PER_SEC);
+        n.state.processed += Math.ceil(processed);
+        totalProcessed += Math.ceil(processed);
+
+        // Auto-scale: adjust instances every 10 ticks (1 second)
+        if (n.state.auto_scale && tick % 10 === 0) {
+            const loadRatio = n.state.current_load / effectiveCap;
+            if (loadRatio > 0.8 && n.state.instances < 20) {
+                n.state.instances++;
+            } else if (loadRatio < 0.4 && n.state.instances > 1) {
+                n.state.instances--;
+            }
+        }
+
+        // Status
+        const loadRatio = n.state.current_load / effectiveCap;
+        if (loadRatio > 0.95 || n.state.queue_size >= effQueueLimit * 0.9) {
+            n.state.status = 'overloaded';
+        } else if (loadRatio > 0.7 || n.state.queue_size > effQueueLimit * 0.3) {
+            n.state.status = 'stressed';
+        } else {
+            n.state.status = 'healthy';
+        }
+
+        // Track latency
+        if (processed > 0) {
+            latencySum += n.state.latency * processed;
+            latencyCount += processed;
+            maxLatency = Math.max(maxLatency, n.state.latency);
+        }
+
+        // Forward to downstream nodes
+        const outEdges = edges.filter(e => e.source === n.id);
+        if (outEdges.length > 0) {
+            // Circuit breaker: check if any downstream is overloaded
+            if (n.state.circuit_breaker) {
+                const downstreamOverloaded = outEdges.some(e => {
+                    const tgt = nodeById(e.target);
+                    return tgt && tgt.state.status === 'overloaded';
+                });
+                n.state.cb_open = downstreamOverloaded;
+            }
+
+            // If circuit breaker is open, don't forward (fail fast)
+            if (n.state.cb_open) {
+                // Requests are "returned with error" — not dropped but not forwarded
+            } else {
+                let forwarded = processed;
+                // Cache/CDN: hit rate degrades under pressure
+                if (n.type === 'cache' || n.type === 'cdn') {
+                    let hitRate = n.config.cache_hit_rate || 0;
+                    const cacheLoadRatio = n.state.current_load / Math.max(1, n.config.capacity * instances);
+                    if (cacheLoadRatio > 0.7) {
+                        hitRate *= Math.max(0.4, 1 - (cacheLoadRatio - 0.7) * 1.5);
+                    }
+                    n.state._effectiveHitRate = hitRate;
+                    forwarded = processed * (1 - hitRate);
+                }
+                // Queue: meter output at drain_rate
+                if (n.type === 'queue' && n.config.drain_rate) {
+                    forwarded = Math.min(forwarded, n.config.drain_rate / TICKS_PER_SEC);
+                }
+                // Message broker: fan-out to ALL consumers (each gets full copy)
+                if (n.type === 'message_broker') {
+                    for (const e of outEdges) {
+                        const tgt = nodeById(e.target);
+                        if (tgt) tgt.state.incoming += forwarded;
+                    }
+                } else if ((n.type === 'load_balancer' || n.state.lb_enabled) && outEdges.length > 1) {
+                    distributeByStrategy(n, outEdges, forwarded);
+                } else {
+                    // Check if any edge has a ratio set
+                    const hasRatios = outEdges.some(e => e.ratio > 0);
+                    if (hasRatios) {
+                        const totalRatio = outEdges.reduce((s, e) => s + (e.ratio || 0), 0);
+                        const remainder = Math.max(0, 1 - totalRatio);
+                        const unratioed = outEdges.filter(e => !e.ratio).length;
+                        for (const e of outEdges) {
+                            const tgt = nodeById(e.target);
+                            if (!tgt) continue;
+                            const share = e.ratio || (unratioed > 0 ? remainder / unratioed : 0);
+                            tgt.state.incoming += forwarded * share;
+                        }
+                    } else {
+                        const perTarget = forwarded / outEdges.length;
+                        for (const e of outEdges) {
+                            const tgt = nodeById(e.target);
+                            if (tgt) tgt.state.incoming += perTarget;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Track retries for next tick
+    totalRetries = newRetries;
+
+    // Update UI
+    updateMetrics();
+    updateDiagnostics();
+    draw();
+
+    // Success check: detect live recovery
+    const anyOverloaded = nodes.some(n => n.state.status === 'overloaded');
+    const anyDropped = totalDropped > 0;
+    if (anyOverloaded || anyDropped) hadOverloadThisRun = true;
+
+    // Fire celebration when system recovers (was bad, now no nodes overloaded)
+    // Exclude disconnected nodes (no incoming edges and not entry nodes producing traffic)
+    if (!successShown && hadOverloadThisRun && tick > 15) {
+        const hasIncoming = new Set(edges.map(e => e.target));
+        const connectedNodes = nodes.filter(n => hasIncoming.has(n.id) || edges.some(e => e.source === n.id));
+        const activeNodes = connectedNodes.filter(n => n.state.current_load > 0 || n.state.queue_size > 0);
+        if (activeNodes.length > 0) {
+            const noneOverloaded = activeNodes.every(n => n.state.status !== 'overloaded');
+            if (noneOverloaded) {
+                showSuccessBanner();
+                successShown = true;
+            }
+        }
+    }
+}
+
+const LB_STRATEGIES = {
+    round_robin: 'Round Robin',
+    least_connections: 'Least Connections',
+    least_load: 'Least Load',
+    random: 'Random'
+};
+
+function distributeByStrategy(n, outEdges, forwarded) {
+    const strat = n.state.lb_strategy || 'round_robin';
+    const targets = outEdges.map(e => nodeById(e.target)).filter(Boolean);
+    if (targets.length === 0) return;
+
+    if (strat === 'round_robin') {
+        // Distribute in round-robin chunks per tick
+        const perTarget = forwarded / targets.length;
+        targets.forEach(t => t.state.incoming += perTarget);
+        n.state.lb_rr_idx = (n.state.lb_rr_idx + 1) % targets.length;
+    } else if (strat === 'least_connections') {
+        // Weight inversely by queue size
+        const queues = targets.map(t => t.state.queue_size + 1);
+        const invSum = queues.reduce((s, q) => s + 1/q, 0);
+        targets.forEach((t, i) => {
+            t.state.incoming += forwarded * (1/queues[i]) / invSum;
+        });
+    } else if (strat === 'least_load') {
+        // Weight by available capacity (headroom) — stable for mixed-capacity servers
+        const headrooms = targets.map(t => {
+            const cap = t.config.capacity * (t.state.instances||1);
+            return Math.max(1, cap - t.state.current_load);
+        });
+        const total = headrooms.reduce((s, h) => s + h, 0);
+        targets.forEach((t, i) => {
+            t.state.incoming += forwarded * (headrooms[i] / total);
+        });
+    } else { // random
+        const perTarget = forwarded / targets.length;
+        targets.forEach(t => t.state.incoming += perTarget);
+    }
+}
+
+function isShardable(n) { return n.type === 'cache' || n.type === 'database'; }
+
+function updateMetrics() {
+    document.getElementById('m-tick').textContent = tick;
+    document.getElementById('m-throughput').textContent = Math.round(totalProcessed / Math.max(1, tick) * TICKS_PER_SEC);
+    document.getElementById('m-dropped').textContent = totalDropped;
+    document.getElementById('m-avg-latency').textContent = latencyCount ? Math.round(latencySum / latencyCount) : 0;
+    document.getElementById('m-max-latency').textContent = Math.round(maxLatency);
+    // Burst indicator
+    const burstEl = document.getElementById('m-burst');
+    let inBurst = burstMode && tick < burstEnd;
+    if (!inBurst && autoBurst) {
+        const cycle = tick % autoBurst.interval;
+        inBurst = cycle < autoBurst.duration;
+    }
+    burstEl.style.display = inBurst ? '' : 'none';
+    // Retries indicator
+    const retriesEl = document.getElementById('m-retries');
+    if (totalRetries > 0) {
+        retriesEl.style.display = '';
+        document.getElementById('m-retries-val').textContent = Math.round(totalRetries);
+    } else {
+        retriesEl.style.display = 'none';
+    }
+}
+
+// ─── Diagnostics ─────────────────────────────────────────────────────
+function updateDiagnostics() {
+    if (tick % 5 !== 0) return; // update every 0.5s
+    const diagBar = document.getElementById('diagnostics-bar');
+    const diagItems = document.getElementById('diag-items');
+    const issues = [];
+
+    // Find primary bottleneck
+    let worstNode = null, worstLoad = 0;
+    nodes.forEach(n => {
+        const cap = n.config.capacity * (n.state.instances || 1);
+        const ratio = n.state.current_load / Math.max(1, cap);
+        if (ratio > worstLoad) { worstLoad = ratio; worstNode = n; }
+    });
+    if (worstNode && worstLoad > 0.8) {
+        issues.push(`<span style="color:#ef4444">\ud83d\udd34 Bottleneck: ${worstNode.label} (${Math.round(worstLoad*100)}%)</span>`);
+    }
+
+    // Retry storm
+    if (totalRetries > 20) {
+        issues.push(`<span style="color:#f97316">\u26a0\ufe0f Retry storm: ${Math.round(totalRetries)} retries/s</span>`);
+    }
+
+    // Backpressure
+    nodes.forEach(n => {
+        const ql = (n.config.queue_limit || 50) * (n.state.instances || 1);
+        if (n.state.queue_size > ql * 0.8) {
+            issues.push(`<span style="color:#eab308">\ud83d\udfe1 Backpressure: ${n.label}</span>`);
+        }
+    });
+
+    // Cache hit rate degradation
+    nodes.forEach(n => {
+        if ((n.type === 'cache' || n.type === 'cdn') && n.state._effectiveHitRate !== undefined) {
+            const base = n.config.cache_hit_rate || 0;
+            const eff = n.state._effectiveHitRate;
+            if (eff < base * 0.9) {
+                issues.push(`<span style="color:#a78bfa">\ud83d\udcc9 Cache degraded: ${Math.round(base*100)}% \u2192 ${Math.round(eff*100)}%</span>`);
+            }
+        }
+    });
+
+    // Circuit breaker open
+    nodes.forEach(n => {
+        if (n.state.cb_open) {
+            issues.push(`<span style="color:#ef4444">\u26a1 Circuit open: ${n.label}</span>`);
+        }
+    });
+
+    if (issues.length > 0) {
+        diagBar.style.display = 'flex';
+        diagItems.innerHTML = issues.slice(0, 4).join('');
+    } else {
+        diagBar.style.display = 'none';
+    }
+}
+
+// ─── Controls ────────────────────────────────────────────────────────
+
+function showSuccessBanner() {
+    const banner = document.getElementById('success-banner');
+    banner.classList.add('show');
+    // Pulse the canvas border green
+    canvasEl.style.boxShadow = '0 0 30px rgba(52,211,153,.4) inset';
+    setTimeout(() => {
+        banner.classList.remove('show');
+        canvasEl.style.boxShadow = 'none';
+    }, 3000);
+}
+function toggleSim() {
+    if (running) {
+        clearInterval(simInterval);
+        simInterval = null;
+        running = false;
+        document.getElementById('btn-start').textContent = '▶ Start';
+        document.getElementById('btn-start').className = 'btn-green';
+    } else {
+        if (nodes.length === 0) return;
+        buildTopoOrder();
+        running = true;
+        simInterval = setInterval(simTick, 1000 / TICKS_PER_SEC);
+        document.getElementById('btn-start').textContent = '⏸ Pause';
+        document.getElementById('btn-start').className = 'btn-yellow';
+    }
+}
+
+function resetSim() {
+    // Snapshot: did the run that just ended have overloaded nodes?
+    if (tick > 0) {
+        prevRunHadOverload = nodes.some(n => n.state.status === 'overloaded'
+            || n.state.dropped > 0
+            || n.state.queue_size >= n.config.queue_limit * 0.5);
+    }
+    successShown = false;
+    hadOverloadThisRun = false;
+    autoBurst = null;
+    if (simInterval) clearInterval(simInterval);
+    simInterval = null;
+    running = false;
+    tick = 0; totalProcessed = 0; totalDropped = 0; totalRetries = 0;
+    latencySum = 0; latencyCount = 0; maxLatency = 0;
+    burstMode = false;
+    document.getElementById('btn-burst').style.background = '#a16207';
+    nodes.forEach(n => {
+        n.state = {current_load:0, queue_size:0, latency:0, status:'healthy', incoming:0, processed:0, dropped:0, instances:1, auto_scale:n.state.auto_scale, lb_enabled:n.state.lb_enabled, lb_strategy:n.state.lb_strategy||'round_robin', lb_rr_idx:0, partitioned:n.state.partitioned, hot_partition:n.state.hot_partition, hot_shard:n.state.hot_shard, consistent_hashing:n.state.consistent_hashing, rate_limit:n.state.rate_limit||0, circuit_breaker:n.state.circuit_breaker, cb_open:false};
+    });
+    document.getElementById('btn-start').textContent = '▶ Start';
+    document.getElementById('btn-start').className = 'btn-green';
+    updateMetrics();
+    document.getElementById('diagnostics-bar').style.display = 'none';
+    draw();
+}
+
+function clearCanvas() {
+    pushUndo();
+    resetSim();
+    nodes = []; edges = [];
+    nextId = 1;
+    selectedNode = null;
+    hideNodeEditor();
+    instrEl.classList.remove('hidden');
+    draw();
+}
+
+function reloadScenario() {
+    if (currentScenarioKey) {
+        loadScenario(currentScenarioKey);
+    }
+}
+
+function autoLayout() {
+    if (nodes.length === 0) return;
+    pushUndo();
+    buildTopoOrder();
+
+    // Assign depth to each node via BFS from entry nodes
+    const depth = {};
+    const adj = {};
+    nodes.forEach(n => { depth[n.id] = 0; adj[n.id] = []; });
+    edges.forEach(e => adj[e.source].push(e.target));
+    // Use topo order to compute max depth
+    for (const id of topoOrder) {
+        for (const t of (adj[id] || [])) {
+            depth[t] = Math.max(depth[t], depth[id] + 1);
+        }
+    }
+
+    // Group nodes by depth
+    const columns = {};
+    let maxDepth = 0;
+    nodes.forEach(n => {
+        const d = depth[n.id] || 0;
+        if (!columns[d]) columns[d] = [];
+        columns[d].push(n);
+        maxDepth = Math.max(maxDepth, d);
+    });
+
+    // Layout: evenly spaced columns, centered rows
+    const area = canvasArea.getBoundingClientRect();
+    const padX = 60, padY = 40;
+    const colWidth = Math.max(NODE_W + 60, (area.width - padX * 2) / (maxDepth + 1));
+    const usableH = area.height - padY * 2;
+
+    for (let d = 0; d <= maxDepth; d++) {
+        const col = columns[d] || [];
+        const rowH = Math.min(NODE_H + 30, usableH / col.length);
+        const totalH = col.length * rowH;
+        const startY = (usableH - totalH) / 2 + padY;
+        col.forEach((n, i) => {
+            n.x = padX + d * colWidth;
+            n.y = startY + i * rowH;
+        });
+    }
+
+    draw();
+}
+
+function updateTraffic(val) {
+    // Logarithmic scale: 1-100 slider → 10–10000 req/s
+    const v = parseInt(val);
+    trafficRate = Math.round(10 * Math.pow(10, v / 50));
+    document.getElementById('traffic-val').textContent = trafficRate.toLocaleString() + ' req/s';
+}
+
+function toggleBurst() {
+    burstMode = !burstMode;
+    if (burstMode) {
+        burstEnd = tick + TICKS_PER_SEC * 3; // 3 second burst
+        document.getElementById('btn-burst').style.background = '#dc2626';
+        document.getElementById('btn-burst').textContent = '⚡ BURST!';
+        setTimeout(() => {
+            burstMode = false;
+            document.getElementById('btn-burst').style.background = '#a16207';
+            document.getElementById('btn-burst').textContent = '⚡ Burst';
+        }, 3000);
+    }
+}
+
+// ─── Scenario Codename Generator ─────────────────────────────────────
+const CODENAME_ADJ = [
+    'Silent','Crimson','Frozen','Phantom','Iron','Velvet',
+    'Neon','Obsidian','Copper','Jade','Amber','Cobalt',
+    'Rogue','Ember','Lunar','Solar','Rapid','Shadow',
+    'Arctic','Storm','Golden','Crystal','Savage','Noble'
+];
+const CODENAME_NOUN = [
+    'Falcon','Summit','Cascade','Vortex','Spire','Anvil',
+    'Prism','Glacier','Phoenix','Horizon','Monsoon','Citadel',
+    'Tempest','Forge','Apex','Nebula','Torrent','Bastion',
+    'Eclipse','Zenith','Tundra','Beacon','Mirage','Vertex'
+];
+const usedCodenames = new Set();
+function genCodename() {
+    for (let i = 0; i < 100; i++) {
+        const a = CODENAME_ADJ[Math.floor(Math.random() * CODENAME_ADJ.length)];
+        const b = CODENAME_NOUN[Math.floor(Math.random() * CODENAME_NOUN.length)];
+        const name = a + ' ' + b;
+        if (!usedCodenames.has(name)) { usedCodenames.add(name); return name; }
+    }
+    return 'Scenario ' + (Object.keys(SCENARIOS).length + 1);
+}
+
+// ─── Scenarios ───────────────────────────────────────────────────────
+const SCENARIOS = {
+    sc_001: {
+        id: 'sc_001',
+        name: 'Iron Cascade',
+        hint: 'Every chain has a link that yields first.',
+        nodes: [
+            {type:'api_gateway', x:60, y:120, config:{capacity:1000, base_latency:2, queue_limit:500}},
+            {type:'app_service', x:320, y:120, config:{capacity:300, base_latency:15, queue_limit:200}},
+            {type:'database', x:580, y:120, config:{capacity:80, base_latency:40, queue_limit:40}},
+        ],
+        edges: [[0,1],[1,2]],
+        traffic: 50
+    },
+    sc_002: {
+        id: 'sc_002',
+        name: 'Phantom Spire',
+        hint: 'A lone pillar cannot hold the sky.',
+        nodes: [
+            {type:'api_gateway', x:60, y:160, config:{capacity:2000, base_latency:2, queue_limit:800}},
+            {type:'app_service', x:350, y:160, config:{capacity:200, base_latency:20, queue_limit:100}},
+            {type:'database', x:600, y:160, config:{capacity:500, base_latency:25, queue_limit:200}},
+        ],
+        edges: [[0,1],[1,2]],
+        traffic: 68
+    },
+    sc_003: {
+        id: 'sc_003',
+        name: 'Savage Eclipse',
+        hint: 'Still water runs deep — until it doesn\'t.',
+        nodes: [
+            {type:'api_gateway', x:60, y:140, config:{capacity:5000, base_latency:2, queue_limit:1000}},
+            {type:'app_service', x:280, y:140, config:{capacity:300, base_latency:12, queue_limit:80}},
+            {type:'database', x:520, y:140, config:{capacity:200, base_latency:30, queue_limit:60}},
+        ],
+        edges: [[0,1],[1,2,'writes']],
+        traffic: 45,
+        burst: {interval:50, duration:20, multiplier:4}
+    },
+    sc_004: {
+        id: 'sc_004',
+        name: 'Crimson Vortex',
+        hint: 'Even light bends when the path narrows.',
+        nodes: [
+            {type:'api_gateway', x:60, y:140, config:{capacity:5000, base_latency:2, queue_limit:1000}},
+            {type:'app_service', x:280, y:140, config:{capacity:2000, base_latency:10, queue_limit:400}},
+            {type:'cache', x:500, y:140, config:{capacity:150, base_latency:5, queue_limit:60, cache_hit_rate:0.85}},
+            {type:'database', x:720, y:140, config:{capacity:800, base_latency:30, queue_limit:300}},
+        ],
+        edges: [[0,1],[1,2],[2,3]],
+        traffic: 62
+    },
+    sc_005: {
+        id: 'sc_005',
+        name: 'Obsidian Forge',
+        hint: 'What cannot bend will break.',
+        nodes: [
+            {type:'api_gateway', x:60, y:140, config:{capacity:5000, base_latency:2, queue_limit:1000}},
+            {type:'app_service', x:280, y:140, config:{capacity:2000, base_latency:10, queue_limit:400}},
+            {type:'cache', x:500, y:140, config:{capacity:1500, base_latency:3, queue_limit:500, cache_hit_rate:0.7}},
+            {type:'database', x:720, y:140, config:{capacity:120, base_latency:35, queue_limit:50}},
+        ],
+        edges: [[0,1],[1,2],[2,3]],
+        traffic: 65
+    },
+    sc_006: {
+        id: 'sc_006',
+        name: 'Solar Tempest',
+        hint: 'Strength without balance is a burden.',
+        nodes: [
+            {type:'api_gateway', x:60, y:140, config:{capacity:5000, base_latency:2, queue_limit:1000}},
+            {type:'app_service', x:280, y:140, config:{capacity:2000, base_latency:10, queue_limit:400}},
+            {type:'cache', x:500, y:140, config:{capacity:1500, base_latency:3, queue_limit:500, cache_hit_rate:0.75}},
+            {type:'database', x:720, y:140, config:{capacity:600, base_latency:25, queue_limit:200, _hot_partition:true}},
+        ],
+        edges: [[0,1],[1,2],[2,3]],
+        traffic: 65
+    },
+    sc_007: {
+        id: 'sc_007',
+        name: 'Neon Glacier',
+        hint: 'In a crowd, one voice always screams loudest.',
+        nodes: [
+            {type:'api_gateway', x:60, y:140, config:{capacity:5000, base_latency:2, queue_limit:1000}},
+            {type:'app_service', x:280, y:140, config:{capacity:2000, base_latency:10, queue_limit:400}},
+            {type:'cache', x:500, y:140, config:{capacity:500, base_latency:4, queue_limit:200, cache_hit_rate:0.8, _hot_shard:true}},
+            {type:'database', x:720, y:140, config:{capacity:800, base_latency:25, queue_limit:300}},
+        ],
+        edges: [[0,1],[1,2],[2,3]],
+        traffic: 65
+    },
+    sc_008: {
+        id: 'sc_008',
+        name: 'Ember Monsoon',
+        hint: 'Patience is a virtue the server does not have.',
+        nodes: [
+            {type:'api_gateway', x:60, y:140, config:{capacity:5000, base_latency:2, queue_limit:1000}},
+            {type:'app_service', x:280, y:140, config:{capacity:200, base_latency:10, queue_limit:40}},
+            {type:'database', x:520, y:140, config:{capacity:60, base_latency:100, queue_limit:100}},
+        ],
+        edges: [[0,1,''],[1,2,'writes']],
+        traffic: 58
+    },
+    sc_009: {
+        id: 'sc_009',
+        name: 'Copper Horizon',
+        hint: 'A river that only flows one way will overflow.',
+        nodes: [
+            {type:'api_gateway', x:60, y:160, config:{capacity:5000, base_latency:2, queue_limit:1000}},
+            {type:'app_service', x:280, y:160, config:{capacity:2000, base_latency:10, queue_limit:400}},
+            {type:'database', x:540, y:160, config:{capacity:120, base_latency:30, queue_limit:60}},
+        ],
+        edges: [[0,1],[1,2,'reads']],
+        traffic: 62
+    },
+    sc_010: {
+        id: 'sc_010',
+        name: 'Jade Citadel',
+        hint: 'Fairness and wisdom are not the same.',
+        nodes: [
+            {type:'api_gateway', x:40, y:160, config:{capacity:5000, base_latency:2, queue_limit:1000}},
+            {type:'load_balancer', x:220, y:160, config:{capacity:5000, base_latency:1, queue_limit:2000}},
+            {type:'app_service', x:460, y:40, config:{capacity:300, base_latency:8, queue_limit:150}},
+            {type:'app_service', x:460, y:160, config:{capacity:300, base_latency:8, queue_limit:150}},
+            {type:'app_service', x:460, y:280, config:{capacity:80, base_latency:60, queue_limit:30}},
+            {type:'database', x:680, y:160, config:{capacity:600, base_latency:20, queue_limit:300}},
+        ],
+        edges: [[0,1],[1,2],[1,3],[1,4],[2,5],[3,5],[4,5]],
+        traffic: 72
+    }
+};
+
+// Register built-in codenames as used
+Object.values(SCENARIOS).forEach(s => usedCodenames.add(s.name));
+
+// Populate scenario list (for future dynamic scenarios)
+function refreshScenarioDropdown() {
+    const sidebar = document.getElementById('right-sidebar');
+    if (!sidebar) return;
+    // Right sidebar is statically rendered; this is for dynamically imported scenarios
+    const sel = document.getElementById('scenario-select');
+    if (!sel) return;
+    while (sel.options.length > 1) sel.remove(1);
+    let idx = 1;
+    for (const [key, s] of Object.entries(SCENARIOS)) {
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = idx + ': ' + s.name;
+        sel.appendChild(opt);
+        idx++;
+    }
+}
+
+// Export current canvas as a shareable scenario JSON
+function exportScenario() {
+    if (nodes.length === 0) return null;
+    const name = genCodename();
+    return {
+        id: 'sc_' + Date.now().toString(36),
+        name,
+        hint: 'A community scenario. Can you make it green?',
+        nodes: nodes.map(n => {
+            const nd = {
+                type: n.type, x: Math.round(n.x), y: Math.round(n.y),
+                config: {...n.config}
+            };
+            if (n.state.hot_partition) nd.config._hot_partition = true;
+            if (n.state.hot_shard) nd.config._hot_shard = true;
+            if (n.state.auto_scale) nd._auto_scale = true;
+            if (n.state.partitioned) nd._partitioned = true;
+            if (n.state.consistent_hashing) nd._consistent_hashing = true;
+            if (n.state.lb_enabled && n.type !== 'load_balancer') nd._lb_enabled = true;
+            if (n.state.lb_strategy !== 'round_robin') nd._lb_strategy = n.state.lb_strategy;
+            return nd;
+        }),
+        edges: edges.map(e => {
+            const si = nodes.findIndex(n => n.id === e.source);
+            const ti = nodes.findIndex(n => n.id === e.target);
+            return [si, ti];
+        }),
+        traffic: parseInt(document.getElementById('traffic-slider').value)
+    };
+}
+
+function saveScenario() {
+    const scenario = exportScenario();
+    if (!scenario) return;
+    const json = JSON.stringify(scenario, null, 2);
+    const blob = new Blob([json], {type: 'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = scenario.name.toLowerCase().replace(/\s+/g, '-') + '.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    // Flash hint bar with save confirmation
+    const hintBar = document.getElementById('hint-bar');
+    hintBar.innerHTML = `<span class="hint-name">💾 Saved</span><span class="hint-text">${scenario.name} — ${scenario.nodes.length} nodes, ${scenario.edges.length} edges</span>`;
+}
+
+// Import a scenario JSON into the registry
+function importScenario(scenario) {
+    if (!scenario || !scenario.nodes || !scenario.edges) return;
+    if (!scenario.id) scenario.id = 'sc_' + Date.now().toString(36);
+    if (!scenario.name) scenario.name = genCodename();
+    SCENARIOS[scenario.id] = scenario;
+    usedCodenames.add(scenario.name);
+    refreshScenarioDropdown();
+    return scenario.id;
+}
+
+function loadScenario(key) {
+    if (!key || !SCENARIOS[key]) return;
+    // Reset without pushing extra undo for the clear — the scenario load is one undo unit
+    resetSim();
+    pushUndo();
+    nodes = []; edges = []; nextId = 1;
+    selectedNode = null;
+    hideNodeEditor();
+    currentScenarioKey = key;
+    document.getElementById('btn-reload').disabled = false;
+    // Highlight active scenario in right sidebar
+    document.querySelectorAll('.scenario-item').forEach(el => {
+        el.classList.toggle('active', el.dataset.sc === key);
+    });
+    const s = SCENARIOS[key];
+
+    // Create nodes (skip individual undo pushes) with per-run variance
+    const idMap = {};
+    s.nodes.forEach((nd, i) => {
+        const n = createNode(nd.type, nd.x, nd.y, true);
+        Object.assign(n.config, nd.config);
+        // Per-run variance: ±12% on capacity, ±10% on latency
+        n.config.capacity = Math.round(n.config.capacity * (0.88 + Math.random() * 0.24));
+        n.config.base_latency = Math.round(n.config.base_latency * (0.9 + Math.random() * 0.2));
+        // Apply special state flags from scenario config
+        if (nd.config._hot_partition) {
+            n.state.hot_partition = true;
+            delete n.config._hot_partition;
+        }
+        if (nd.config._hot_shard) {
+            n.state.hot_shard = true;
+            delete n.config._hot_shard;
+        }
+        idMap[i] = n.id;
+    });
+
+    // Create edges (skip individual undo pushes)
+    s.edges.forEach(e => addEdge(idMap[e[0]], idMap[e[1]], true, e[2] || '', e[3] || 0));
+
+    // Set traffic
+    document.getElementById('traffic-slider').value = s.traffic;
+    updateTraffic(s.traffic);
+
+    // Auto-burst pattern
+    if (s.burst) {
+        autoBurst = {...s.burst};
+    }
+
+    // Show scenario hint in permanent bar
+    const hintBar = document.getElementById('hint-bar');
+    hintBar.innerHTML = `<span class="hint-name">📋 ${s.name}</span><span class="hint-text">${s.hint || 'Can you fix this system?'}</span>`;
+    instrEl.classList.add('hidden');
+
+    draw();
+
+    // Auto-start so the user immediately sees the problem
+    if (!running) toggleSim();
+}
+
+// ─── Init ────────────────────────────────────────────────────────────
+refreshScenarioDropdown();
+updateTraffic(document.getElementById('traffic-slider').value);
+draw();
+</script>
+</body>
+</html>

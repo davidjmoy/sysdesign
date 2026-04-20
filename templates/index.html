@@ -49,6 +49,7 @@
         .card:hover {
             transform: translateY(-4px);
             border-color: #38bdf8;
+            cursor: pointer;
         }
         .card .icon {
             font-size: 2rem;
@@ -106,6 +107,21 @@
             margin-top: 1rem;
             align-self: flex-start;
         }
+        .featured{max-width:1200px;margin:0 auto;padding:0 2rem}
+        .featured-card{background:linear-gradient(135deg,#1e293b,#0f172a);border:2px solid #38bdf8;border-radius:16px;padding:2rem;display:flex;align-items:center;gap:2rem;cursor:pointer;transition:transform .2s,box-shadow .2s}
+        .featured-card:hover{transform:translateY(-4px);box-shadow:0 8px 30px rgba(56,189,248,.15)}
+        .featured-card .f-icon{font-size:3rem;flex-shrink:0}
+        .featured-card .f-body{flex:1}
+        .featured-card .f-body h2{font-size:1.5rem;color:#f1f5f9;margin-bottom:.4rem}
+        .featured-card .f-body p{color:#94a3b8;font-size:.95rem;line-height:1.5;margin-bottom:.75rem}
+        .featured-card .f-tags{display:flex;flex-wrap:wrap;gap:.4rem}
+        .featured-card .tag{background:#0f172a;color:#38bdf8;padding:.2rem .6rem;border-radius:999px;font-size:.75rem;border:1px solid #1e3a5f}
+        .featured-card .f-cta{flex-shrink:0;display:flex;flex-direction:column;gap:.5rem}
+        .featured-card .f-cta a{display:inline-block;padding:.5rem 1.25rem;border-radius:8px;font-weight:600;font-size:.9rem;text-decoration:none;text-align:center}
+        .featured-card .f-cta .btn-try{background:#2563eb;color:#fff}
+        .featured-card .f-cta .btn-try:hover{background:#1d4ed8}
+        .featured-card .f-cta .btn-explain{background:#334155;color:#cbd5e1}
+        .featured-card .f-cta .btn-explain:hover{background:#475569}
         footer {
             text-align: center;
             padding: 2rem;
@@ -118,6 +134,27 @@
     <div class="header">
         <h1>System Design Portfolio</h1>
         <p>Hands-on implementations of classic system design problems — built to learn, demo, and discuss.</p>
+    </div>
+
+    <div class="featured">
+        <div class="featured-card" onclick="if(event.target.tagName!=='A')window.location.href='/simulator/app'">
+            <div class="f-icon">🎮</div>
+            <div class="f-body">
+                <h2>System Design Simulator</h2>
+                <p>Drag-and-drop architecture builder with a tick-based simulation engine. Watch bottlenecks form under load and fix them by adding caches, load balancers, and queues.</p>
+                <div class="f-tags">
+                    <span class="tag">Drag & Drop</span>
+                    <span class="tag">Simulation</span>
+                    <span class="tag">10 Scenarios</span>
+                    <span class="tag">Bottlenecks</span>
+                    <span class="tag">Visual</span>
+                </div>
+            </div>
+            <div class="f-cta">
+                <a class="btn-try" href="/simulator/app">▶ Try Simulator</a>
+                <a class="btn-explain" href="/simulator/explain">System Design</a>
+            </div>
+        </div>
     </div>
 
     <div class="grid">
@@ -259,6 +296,38 @@
         </div>
 
         <div class="card">
+            <div class="icon">🧠</div>
+            <h2>System Design Patterns — Quiz</h2>
+            <p>30 multiple-choice questions covering common system design patterns: fan-out, pub/sub, geohashing, consistent hashing, transactions, media pipelines, search indexing, and analytics.</p>
+            <div class="tags">
+                <span class="tag">Multiple Choice</span>
+                <span class="tag">8 Categories</span>
+                <span class="tag">Score Tracking</span>
+                <span class="tag">Explanations</span>
+            </div>
+            <div class="links">
+                <a href="/patterns/quiz">Take Quiz</a>
+                <a href="/patterns/flashcards">Flashcards</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="icon">📇</div>
+            <h2>System Design Patterns — Flashcards</h2>
+            <p>40 flip cards covering the core building blocks and patterns across all HelloInterview questions. Filter by category, mark what you know, and review what you missed.</p>
+            <div class="tags">
+                <span class="tag">Flip Cards</span>
+                <span class="tag">Spaced Review</span>
+                <span class="tag">Keyboard Nav</span>
+                <span class="tag">Categories</span>
+            </div>
+            <div class="links">
+                <a href="/patterns/flashcards">Study Cards</a>
+                <a href="/patterns/quiz">Take Quiz</a>
+            </div>
+        </div>
+
+        <div class="card">
             <div class="icon">🏗️</div>
             <h2>Azure Well-Architected Review</h2>
             <p>Interactive review tool based on the Azure Well-Architected Framework. Assess workloads across 5 pillars with weighted scoring, radar charts, and prioritized recommendations.</p>
@@ -278,5 +347,14 @@
     </div>
 
     <footer>System Design Portfolio &mdash; built for learning and interviews</footer>
+<script>
+document.querySelectorAll('.card:not(.coming-soon)').forEach(card => {
+    card.addEventListener('click', e => {
+        if (e.target.tagName === 'A') return;
+        const link = card.querySelector('.links a');
+        if (link) window.location.href = link.href;
+    });
+});
+</script>
 </body>
 </html>

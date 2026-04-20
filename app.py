@@ -15,6 +15,7 @@ from caching.routes import caching_bp
 from loadbalancer.routes import lb_bp
 from notifications.routes import notif_bp
 from wellarchitected.routes import wa_bp
+from simulator.routes import simulator_bp
 
 
 def create_app():
@@ -116,6 +117,22 @@ def create_app():
     def wa_app():
         return render_template("wellarchitected_app.html")
 
+    @app.route("/patterns/quiz")
+    def patterns_quiz():
+        return render_template("patterns_quiz.html")
+
+    @app.route("/patterns/flashcards")
+    def patterns_flashcards():
+        return render_template("patterns_flashcards.html")
+
+    @app.route("/simulator/explain")
+    def simulator_explain():
+        return render_template("simulator_explain.html")
+
+    @app.route("/simulator/app")
+    def simulator_app():
+        return render_template("simulator_app.html")
+
     # --- Swagger (covers all blueprints) ---
     app.config["SWAGGER"] = {
         "title": "System Design Portfolio API",
@@ -171,6 +188,7 @@ def create_app():
     app.register_blueprint(lb_bp, url_prefix="/loadbalancer")
     app.register_blueprint(notif_bp, url_prefix="/notifications")
     app.register_blueprint(wa_bp, url_prefix="/wellarchitected")
+    app.register_blueprint(simulator_bp, url_prefix="/simulator")
 
     # --- Rate limiter middleware (applies globally) ---
     init_rate_limiter(app)

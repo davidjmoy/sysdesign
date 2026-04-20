@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Design Patterns — Flashcards</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#cbd5e1;min-height:100vh}
+        a{color:#38bdf8;text-decoration:none}a:hover{text-decoration:underline}
+        .top-bar{background:#1e293b;border-bottom:1px solid #334155;padding:.75rem 2rem;display:flex;align-items:center;gap:1rem;position:sticky;top:0;z-index:10}
+        .top-bar .sep{color:#475569}
+        .container{max-width:860px;margin:0 auto;padding:2rem 1.5rem 4rem}
+        h1{font-size:2rem;color:#f1f5f9;margin-bottom:.25rem}
+        .subtitle{color:#64748b;margin-bottom:2rem;font-size:.95rem}
+        /* Category filter */
+        .filters{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1.5rem}
+        .filters button{background:#1e293b;color:#94a3b8;border:1px solid #334155;padding:.35rem .9rem;border-radius:999px;font-size:.8rem;cursor:pointer;transition:all .2s}
+        .filters button:hover,.filters button.active{background:#38bdf8;color:#0f172a;border-color:#38bdf8}
+        /* Progress */
+        .progress-text{text-align:center;color:#64748b;font-size:.8rem;margin-bottom:.75rem}
+        .progress-bar{background:#1e293b;border-radius:999px;height:8px;margin-bottom:1.5rem;overflow:hidden}
+        .progress-fill{height:100%;background:linear-gradient(90deg,#38bdf8,#818cf8);border-radius:999px;transition:width .4s}
+        /* Flashcard */
+        .card-wrapper{perspective:1000px;margin-bottom:1.5rem}
+        .flashcard{position:relative;width:100%;min-height:320px;cursor:pointer;transform-style:preserve-3d;transition:transform .5s}
+        .flashcard.flipped{transform:rotateY(180deg)}
+        .card-face{position:absolute;top:0;left:0;width:100%;min-height:320px;backface-visibility:hidden;border-radius:12px;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:2rem;text-align:center}
+        .card-front{background:#1e293b;border:1px solid #334155}
+        .card-back{background:#0c2d4d;border:1px solid #1e4a7f;transform:rotateY(180deg)}
+        .card-face .fc-tag{display:inline-block;background:#0f172a;color:#38bdf8;padding:.15rem .6rem;border-radius:999px;font-size:.7rem;border:1px solid #1e3a5f;margin-bottom:1rem}
+        .card-face .fc-label{color:#64748b;font-size:.7rem;text-transform:uppercase;letter-spacing:.1em;margin-bottom:.5rem}
+        .card-front h2{font-size:1.2rem;color:#f1f5f9;line-height:1.6;max-width:600px}
+        .card-back p{font-size:1rem;color:#e2e8f0;line-height:1.7;max-width:600px}
+        .card-back strong{color:#7dd3fc}
+        .card-back .detail{font-size:.85rem;color:#94a3b8;margin-top:.75rem;line-height:1.6}
+        .flip-hint{color:#475569;font-size:.75rem;margin-top:1rem}
+        /* Navigation */
+        .nav-row{display:flex;justify-content:center;gap:.75rem;flex-wrap:wrap}
+        .btn{padding:.5rem 1.25rem;border-radius:8px;border:none;font-size:.9rem;font-weight:500;cursor:pointer;transition:all .2s}
+        .btn-primary{background:#38bdf8;color:#0f172a}.btn-primary:hover{background:#7dd3fc}
+        .btn-secondary{background:#334155;color:#cbd5e1}.btn-secondary:hover{background:#475569}
+        .btn-know{background:#065f46;color:#a7f3d0;border:1px solid #10b981}.btn-know:hover{background:#047857}
+        .btn-again{background:#7f1d1d;color:#fecaca;border:1px solid #f87171}.btn-again:hover{background:#991b1b}
+        .btn:disabled{opacity:.4;cursor:not-allowed}
+        /* Summary */
+        .summary{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:2rem;text-align:center;display:none}
+        .summary h2{font-size:1.5rem;color:#f1f5f9;margin-bottom:.5rem}
+        .summary .stat{font-size:2.5rem;font-weight:700;color:#4ade80;margin:.75rem 0}
+        .summary p{color:#94a3b8}
+        /* Keyboard hint */
+        .kbd{display:inline-block;background:#1e293b;color:#64748b;border:1px solid #334155;padding:.1rem .4rem;border-radius:4px;font-size:.7rem;font-family:monospace;margin:0 .15rem}
+    </style>
+</head>
+<body>
+<div class="top-bar">
+    <a href="/">← Portfolio</a><span class="sep">|</span>
+    <a href="/patterns/quiz">Quiz</a>
+</div>
+
+<div class="container">
+    <h1>📇 System Design Patterns — Flashcards</h1>
+    <p class="subtitle">Tap a card to reveal the answer. Mark cards you know or need to review again.</p>
+    <p style="color:#475569;font-size:.8rem;margin-bottom:1.5rem">
+        Keyboard: <span class="kbd">Space</span> flip &nbsp; <span class="kbd">←</span><span class="kbd">→</span> navigate &nbsp; <span class="kbd">K</span> know it &nbsp; <span class="kbd">R</span> review again
+    </p>
+
+    <div class="filters" id="filters"></div>
+
+    <div class="progress-text" id="progressText">Card 1 / 40</div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+
+    <div id="cardArea">
+        <div class="card-wrapper">
+            <div class="flashcard" id="flashcard" onclick="flipCard()">
+                <div class="card-face card-front" id="front"></div>
+                <div class="card-face card-back" id="back"></div>
+            </div>
+        </div>
+
+        <div class="nav-row" id="navRow">
+            <button class="btn btn-secondary" id="prevBtn" onclick="prev()">← Prev</button>
+            <button class="btn btn-again" onclick="markAgain()">Review Again</button>
+            <button class="btn btn-know" onclick="markKnow()">Know It ✓</button>
+            <button class="btn btn-secondary" id="nextBtn" onclick="next()">Next →</button>
+        </div>
+    </div>
+
+    <div class="summary" id="summary">
+        <h2>Deck Complete!</h2>
+        <div class="stat" id="summaryKnow"></div>
+        <p id="summaryMsg"></p>
+        <div class="nav-row" style="margin-top:1.5rem">
+            <button class="btn btn-primary" onclick="restart()">Restart All</button>
+            <button class="btn btn-again" onclick="restart('again')">Review Missed Only</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const ALL_CARDS = [
+    // ── Feed/Timeline ──
+    {cat:"Feed/Timeline",front:"What is <strong>fan-out on write</strong>?",back:"When a user publishes, the post is <strong>immediately pushed</strong> into every follower's precomputed feed.",detail:"Pros: fast reads (O(1) per user). Cons: expensive writes for high-follower users (celebrity problem)."},
+    {cat:"Feed/Timeline",front:"What is <strong>fan-out on read</strong>?",back:"The feed is <strong>computed at request time</strong> by pulling posts from all followed users.",detail:"Pros: no write amplification. Cons: slow reads, high fan-in, hard to rank/sort in real time."},
+    {cat:"Feed/Timeline",front:"What is the <strong>hybrid fan-out</strong> strategy?",back:"Use fan-out on write for normal users, but fan-out on <strong>read for celebrities</strong> (high-follower accounts).",detail:"Instagram/Twitter use this — avoids millions of writes per celebrity post while keeping reads fast for most users."},
+    {cat:"Feed/Timeline",front:"Why use <strong>cursor-based pagination</strong> instead of OFFSET?",back:"Cursors (e.g., last seen post ID) are <strong>stable across inserts</strong> and perform consistently regardless of page depth.",detail:"OFFSET re-scans rows from the start, getting slower on deeper pages and skipping/duplicating items when new posts arrive."},
+    {cat:"Feed/Timeline",front:"What store is commonly used for precomputed feeds?",back:"<strong>Redis sorted sets</strong> (scored by timestamp) — O(log N) insert, O(log N + M) range retrieval.",detail:"Each user has a sorted set key. Fan-out writes ZADD into followers' sets; reads use ZREVRANGE."},
+
+    // ── Real-Time Communication ──
+    {cat:"Real-Time",front:"WebSocket vs Long Polling — key difference?",back:"WebSocket: <strong>persistent full-duplex</strong> connection. Long polling: client opens request, server holds it until data is available, then client reconnects.",detail:"WebSocket is more efficient for high-frequency messaging; long polling is a fallback for environments that block WebSocket."},
+    {cat:"Real-Time",front:"How is message ordering guaranteed in chat?",back:"Assign <strong>per-channel monotonically increasing sequence IDs</strong> on the server side.",detail:"Client clocks can't be trusted (clock skew). TCP ordering only applies within a single connection, not across reconnects."},
+    {cat:"Real-Time",front:"What is a <strong>Pub/Sub</strong> pattern?",back:"Publishers send messages to a <strong>topic/channel</strong>; all subscribers of that topic receive it, without publishers knowing who subscribers are.",detail:"Implemented via Kafka, Redis Pub/Sub, or cloud services (AWS SNS, Azure Service Bus). Decouples producers from consumers."},
+    {cat:"Real-Time",front:"What are the three stages of WhatsApp delivery status?",back:"<strong>✓</strong> Sent to server → <strong>✓✓</strong> Delivered to device → <strong>✓✓ (blue)</strong> Read by recipient.",detail:"Each stage requires an acknowledgment from the next hop. Offline users get messages queued on the server."},
+    {cat:"Real-Time",front:"What is <strong>presence detection</strong> in chat?",back:"Tracking whether a user is online/offline/away via <strong>periodic heartbeats</strong>.",detail:"Client sends heartbeat every N seconds. If no heartbeat received within timeout, mark as offline. Avoids stale 'online' status."},
+
+    // ── Geo/Proximity ──
+    {cat:"Geo/Proximity",front:"What is a <strong>geohash</strong>?",back:"A hierarchical encoding of lat/lng into a <strong>base-32 string</strong> where nearby points share a common prefix.",detail:"Enables proximity search via prefix matching on a 1D index. Longer prefix = smaller area = more precise."},
+    {cat:"Geo/Proximity",front:"What is a <strong>QuadTree</strong>?",back:"A tree that <strong>recursively divides 2D space into 4 quadrants</strong>. Each leaf holds points up to a capacity, then splits.",detail:"Great for spatial queries like 'find all within radius'. Efficient when data is unevenly distributed."},
+    {cat:"Geo/Proximity",front:"Why can't standard B-tree indexes handle 2D proximity queries?",back:"B-trees are <strong>1-dimensional</strong>. Filtering by distance requires both lat AND lng, which a single B-tree can't optimize.",detail:"Solutions: geohash (convert 2D to 1D), R-tree, QuadTree, PostGIS spatial indexes."},
+    {cat:"Geo/Proximity",front:"How does Uber handle real-time driver locations?",back:"Drivers send GPS updates <strong>every 3-5 seconds</strong>. Updates go to an in-memory spatial index for matching.",detail:"At Uber's scale, this is millions of writes per second. They use a Cell-based grid (similar to geohash) for fast nearest-driver queries."},
+
+    // ── Distributed Infrastructure ──
+    {cat:"Infrastructure",front:"What is <strong>consistent hashing</strong>?",back:"Keys and servers are mapped to a <strong>hash ring</strong>. Each key is assigned to the next server clockwise from its hash position.",detail:"Adding/removing a server only remaps ~1/N of keys (vs. rehashing all keys with modular hashing)."},
+    {cat:"Infrastructure",front:"What are <strong>virtual nodes</strong>?",back:"Each physical server gets <strong>multiple positions</strong> on the hash ring, smoothing out load distribution.",detail:"Without virtual nodes, servers can own very unequal arc segments. Typically 100-200 virtual nodes per server."},
+    {cat:"Infrastructure",front:"What is a <strong>dead-letter queue</strong> (DLQ)?",back:"A queue that stores messages that <strong>failed processing after all retry attempts</strong>.",detail:"Prevents poison messages from blocking the main queue. Enables manual inspection, alerting, and reprocessing."},
+    {cat:"Infrastructure",front:"What is <strong>idempotency</strong>?",back:"An operation that produces the <strong>same result regardless of how many times</strong> it's executed.",detail:"Critical for retries in distributed systems. Implemented via idempotency keys — e.g., same payment key = no double charge."},
+    {cat:"Infrastructure",front:"What is <strong>leader election</strong>?",back:"A coordination protocol where one node is chosen as the <strong>single leader</strong> to make decisions or write data.",detail:"Tools: ZooKeeper, etcd, Raft consensus. Prevents split-brain. Followers promote if leader fails (heartbeat timeout)."},
+
+    // ── Transactions ──
+    {cat:"Transactions",front:"<strong>Optimistic</strong> vs <strong>Pessimistic</strong> locking?",back:"<strong>Optimistic</strong>: read freely, check version on write (fail if stale). <strong>Pessimistic</strong>: acquire lock before read, block others.",detail:"Optimistic is better for low contention (most writes succeed). Pessimistic is safer for high contention (e.g., last ticket)."},
+    {cat:"Transactions",front:"What is the <strong>Saga pattern</strong>?",back:"A sequence of local transactions with <strong>compensating actions</strong> for rollback if any step fails.",detail:"Alternative to 2PC for distributed transactions. Types: choreography (events) vs orchestration (central coordinator)."},
+    {cat:"Transactions",front:"What is a <strong>reservation TTL</strong>?",back:"A <strong>time-limited hold</strong> on an item (e.g., concert seat). If not confirmed within the timeout, it's released.",detail:"Ticketmaster uses ~10 min TTL. Prevents bots from holding inventory. Implemented via expiring keys or scheduled release."},
+    {cat:"Transactions",front:"What is a <strong>CAS (Compare-And-Swap)</strong> operation?",back:"Atomically update a value <strong>only if it matches the expected current value</strong>.",detail:"The foundation of optimistic concurrency. Redis WATCH/MULTI, DynamoDB ConditionExpression, SQL WHERE version = X."},
+
+    // ── Media Pipeline ──
+    {cat:"Media Pipeline",front:"What are <strong>presigned URLs</strong>?",back:"Time-limited URLs that let clients <strong>upload directly to object storage</strong> (S3, Azure Blob) without going through the app server.",detail:"App generates signed URL with expiry + size limits. Client PUTs directly. Offloads bandwidth and scales independently."},
+    {cat:"Media Pipeline",front:"What is <strong>adaptive bitrate streaming</strong> (HLS/DASH)?",back:"Video is encoded at <strong>multiple quality levels</strong>. The player switches between them based on network conditions.",detail:"Each quality level is split into small segments (2-10s). Manifest file lists all available bitrates. Player downloads segments adaptively."},
+    {cat:"Media Pipeline",front:"Describe a typical <strong>media processing pipeline</strong>.",back:"Upload → <strong>Queue event</strong> → Workers transcode/resize → Store outputs → Update metadata → Serve via CDN.",detail:"Each stage is decoupled via message queue. Workers scale independently. Failures retry from the queue. Final assets cached at edge."},
+    {cat:"Media Pipeline",front:"How does Dropbox sync efficiently?",back:"Files are <strong>split into chunks</strong>. Only changed chunks are uploaded (delta sync). Chunks are deduplicated by content hash.",detail:"Block server stores chunks in object storage. Metadata server tracks file→chunk mapping. Content-addressable storage enables cross-user dedup."},
+
+    // ── Search & Indexing ──
+    {cat:"Search/Indexing",front:"What is an <strong>inverted index</strong>?",back:"A mapping from each <strong>term → list of documents</strong> containing that term.",detail:"Core of Elasticsearch/Lucene. Enables O(1) lookup per term, then intersection/union for multi-word queries."},
+    {cat:"Search/Indexing",front:"What data structure powers <strong>autocomplete/typeahead</strong>?",back:"A <strong>Trie (prefix tree)</strong> — stores strings character-by-character for fast prefix lookups.",detail:"Each node can store frequency/popularity for ranking suggestions. Lookup is O(prefix length). Can be sharded by prefix range."},
+    {cat:"Search/Indexing",front:"How is Elasticsearch <strong>horizontally scaled</strong>?",back:"Indices are <strong>sharded across nodes</strong>. Queries scatter to all shards, gather top-K results, and merge.",detail:"Shard by document ID (hash-based). Replicas provide read scaling and fault tolerance. Coordinating node merges partial results."},
+
+    // ── Analytics / Top-K ──
+    {cat:"Analytics/Top-K",front:"What is a <strong>Count-Min Sketch</strong>?",back:"A probabilistic data structure using <strong>multiple hash functions + 2D counter array</strong> for approximate counting in sublinear space.",detail:"Can overcount (never undercount). Error bounded by width/depth parameters. Used for stream frequency estimation."},
+    {cat:"Analytics/Top-K",front:"What is <strong>HyperLogLog</strong>?",back:"Estimates the number of <strong>unique elements</strong> by observing the pattern of leading zeros in hashed values.",detail:"Uses ~12KB of memory regardless of cardinality. Accuracy ~2%. Used for unique visitor counts, distinct value estimation."},
+    {cat:"Analytics/Top-K",front:"How do you maintain <strong>Top-K</strong> in a data stream?",back:"<strong>Count-Min Sketch</strong> for approximate counts + <strong>min-heap of size K</strong>. Check if new count displaces the heap minimum.",detail:"Time-window variants use multiple sketches (one per window) or sliding window with expiring counts."},
+    {cat:"Analytics/Top-K",front:"301 vs 302 redirect for URL shortener analytics?",back:"<strong>302 (temporary)</strong>: every click hits the server (good for analytics). <strong>301 (permanent)</strong>: browsers cache it, bypassing the server.",detail:"Bit.ly uses 301 for speed + separate tracking pixel/JS for analytics. Most interview answers: use 302 for simplicity."},
+
+    // ── Universal Building Blocks ──
+    {cat:"Building Blocks",front:"When do you use a <strong>CDN</strong>?",back:"For serving <strong>static/media content close to users</strong> — images, videos, CSS/JS, API responses that can be cached.",detail:"Reduces latency via edge caching, offloads origin servers. Invalidation via TTL or purge API."},
+    {cat:"Building Blocks",front:"When do you use a <strong>message queue</strong> (Kafka/SQS)?",back:"To <strong>decouple producers from consumers</strong> and handle work asynchronously — transcoding, emails, notifications, ETL.",detail:"Provides buffering (absorbs spikes), retry semantics, and lets consumers scale independently of producers."},
+    {cat:"Building Blocks",front:"What is <strong>database sharding</strong>?",back:"Splitting a table across <strong>multiple database instances</strong> by a shard key (e.g., user_id % N).",detail:"Increases write throughput and storage capacity. Challenges: cross-shard queries, rebalancing, hotspot shards."},
+    {cat:"Building Blocks",front:"What is a <strong>rate limiter</strong> and name 2 algorithms.",back:"Controls request rate to prevent abuse. <strong>Token bucket</strong>: tokens refill at fixed rate. <strong>Sliding window counter</strong>: weighted count across current + previous window.",detail:"Others: fixed window (simple but bursty at edges), sliding window log (exact but memory-heavy)."},
+];
+
+let cards = [], current = 0, known = new Set(), again = new Set(), activeFilter = "All";
+
+function init() {
+    const cats = ["All", ...new Set(ALL_CARDS.map(c => c.cat))];
+    const filtersEl = document.getElementById("filters");
+    cats.forEach(c => {
+        const b = document.createElement("button");
+        b.textContent = c;
+        if (c === "All") b.classList.add("active");
+        b.onclick = () => { activeFilter = c; document.querySelectorAll(".filters button").forEach(x => x.classList.toggle("active", x.textContent === c)); restart(); };
+        filtersEl.appendChild(b);
+    });
+    restart();
+    document.addEventListener("keydown", handleKey);
+}
+
+function restart(mode) {
+    let pool = activeFilter === "All" ? [...ALL_CARDS] : ALL_CARDS.filter(c => c.cat === activeFilter);
+    if (mode === "again") {
+        const againIdx = [...again].map(i => ALL_CARDS[i]);
+        pool = pool.filter(c => againIdx.includes(c));
+        if (pool.length === 0) pool = activeFilter === "All" ? [...ALL_CARDS] : ALL_CARDS.filter(c => c.cat === activeFilter);
+    }
+    // Shuffle
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[pool[i], pool[j]] = [pool[j], pool[i]]; }
+    cards = pool;
+    current = 0;
+    known = new Set();
+    again = new Set();
+    document.getElementById("summary").style.display = "none";
+    document.getElementById("cardArea").style.display = "block";
+    renderCard();
+}
+
+function renderCard() {
+    if (current >= cards.length) { showSummary(); return; }
+    const c = cards[current];
+    const fc = document.getElementById("flashcard");
+    fc.classList.remove("flipped");
+    document.getElementById("front").innerHTML = `<span class="fc-tag">${c.cat}</span><div class="fc-label">Question</div><h2>${c.front}</h2><div class="flip-hint">tap to flip</div>`;
+    document.getElementById("back").innerHTML = `<span class="fc-tag">${c.cat}</span><div class="fc-label">Answer</div><p>${c.back}</p>${c.detail ? `<p class="detail">${c.detail}</p>` : ""}<div class="flip-hint">tap to flip back</div>`;
+    updateProgress();
+    document.getElementById("prevBtn").disabled = current === 0;
+}
+
+function flipCard() { document.getElementById("flashcard").classList.toggle("flipped"); }
+
+function markKnow() {
+    const idx = ALL_CARDS.indexOf(cards[current]);
+    known.add(idx); again.delete(idx);
+    current++; renderCard();
+}
+function markAgain() {
+    const idx = ALL_CARDS.indexOf(cards[current]);
+    again.add(idx); known.delete(idx);
+    current++; renderCard();
+}
+function next() { if (current < cards.length - 1) { current++; renderCard(); } }
+function prev() { if (current > 0) { current--; renderCard(); } }
+
+function updateProgress() {
+    const pct = cards.length > 0 ? (current / cards.length * 100) : 0;
+    document.getElementById("progressFill").style.width = pct + "%";
+    document.getElementById("progressText").textContent = `Card ${current + 1} of ${cards.length}`;
+}
+
+function showSummary() {
+    document.getElementById("cardArea").style.display = "none";
+    document.getElementById("progressFill").style.width = "100%";
+    document.getElementById("progressText").textContent = `Reviewed ${cards.length} cards`;
+    document.getElementById("summaryKnow").textContent = `${known.size} / ${cards.length}`;
+    document.getElementById("summaryMsg").textContent = again.size > 0
+        ? `${again.size} card${again.size > 1 ? "s" : ""} marked for review. Hit "Review Missed Only" to go again.`
+        : "You know all the cards! Try a different category or take the quiz.";
+    document.getElementById("summary").style.display = "block";
+}
+
+function handleKey(e) {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+    switch (e.key) {
+        case " ": e.preventDefault(); flipCard(); break;
+        case "ArrowRight": next(); break;
+        case "ArrowLeft": prev(); break;
+        case "k": case "K": markKnow(); break;
+        case "r": case "R": markAgain(); break;
+    }
+}
+
+init();
+</script>
+</body>
+</html>
